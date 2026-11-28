@@ -1,5 +1,6 @@
 """Tables: companies, filings, sections, chunks, financial facts, conversations,
-messages, news articles, event clusters and news events. See docs/DESIGN.md §10."""
+messages, news articles, event clusters, news events and daily prices.
+See docs/DESIGN.md §10."""
 
 import uuid
 from datetime import date, datetime
@@ -291,3 +292,28 @@ class NewsEvent(TimestampMixin, Base):
         UniqueConstraint("cluster_id", "company_id", name="uq_news_events_cluster_company"),
         Index("ix_news_events_company_date", "company_id", "effective_trade_date"),
     )
+
+
+class PriceDaily(Base):
+    """One trading day for one symbol (DESIGN.md §10).
+
+    Keyed by symbol, not company_id as first sketched: the SPY benchmark is not a company.
+    """
+
+    __tablename__ = "prices_daily"
+
+    symbol: Mapped[str] = mapped_column(String(16), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    open: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    high: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    low: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    close: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    adj_close: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
+    volume: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    div_cash: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False, default=0)
+    split_factor: Mapped[float] = mapped_column(Numeric(10, 4), nullable=False, default=1)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (Index("ix_prices_daily_date", "date"),)
