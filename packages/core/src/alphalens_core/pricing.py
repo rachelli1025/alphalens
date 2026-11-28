@@ -21,6 +21,9 @@ CACHE_WRITE_MULTIPLIER = 1.25
 CACHE_READ_MULTIPLIER = 0.10
 
 
+BATCH_MULTIPLIER = 0.5  # Message Batches API: half price on all tokens
+
+
 def cost_usd(
     model: str,
     input_tokens: int,
@@ -28,8 +31,10 @@ def cost_usd(
     *,
     cache_write_tokens: int = 0,
     cache_read_tokens: int = 0,
+    batch: bool = False,
 ) -> float | None:
-    """`input_tokens` excludes cached tokens, as in the API's usage block."""
+    """`input_tokens` excludes cached tokens, as in the API's usage block. Message
+    Batches API requests cost half (`batch=True`)."""
     prices = PRICES_PER_MTOK.get(model)
     if prices is None:
         return None
@@ -39,4 +44,5 @@ def cost_usd(
         + cache_write_tokens * CACHE_WRITE_MULTIPLIER
         + cache_read_tokens * CACHE_READ_MULTIPLIER
     )
-    return (billed_input * price_in + output_tokens * price_out) / 1_000_000
+    total = (billed_input * price_in + output_tokens * price_out) / 1_000_000
+    return total * BATCH_MULTIPLIER if batch else total

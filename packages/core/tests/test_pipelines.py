@@ -46,3 +46,16 @@ def test_universe_only_includes_flagged_companies(session: Session) -> None:
     tickers = universe_tickers(session)
     assert "UNIA" in tickers
     assert "UNIB" not in tickers
+
+
+def test_check_prices_flags_missing_and_stale_symbols() -> None:
+    from alphalens_core.pipelines import check_prices
+
+    ok = [{"ticker": "AAPL", "last": "2026-11-27"}, {"ticker": "SPY", "last": "2026-11-27"}]
+    assert check_prices(["AAPL", "SPY"], ok)["latest"] == "2026-11-27"
+
+    stale = [ok[0], {"ticker": "SPY", "last": "2026-11-25"}]
+    with pytest.raises(PipelineError, match="SPY"):
+        check_prices(["AAPL", "SPY"], stale)
+    with pytest.raises(PipelineError, match="SPY"):
+        check_prices(["AAPL", "SPY"], [ok[0], None])
