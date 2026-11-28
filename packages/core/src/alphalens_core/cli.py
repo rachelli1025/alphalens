@@ -5,6 +5,7 @@ uv run alphalens ingest AAPL --force    # rebuild sections and chunks
 uv run alphalens ask "What are Apple's main supply chain risks?" --ticker AAPL
 uv run alphalens ingest-financials AAPL MSFT    # XBRL facts -> financial_facts / v_financials
 uv run alphalens ingest-news --days 7           # Finnhub news -> news_articles
+uv run alphalens cluster-news --dry-run --show-pairs 5   # embed, then preview clusters
 uv run alphalens eval-retrieval                 # Recall@8 / MRR for hybrid, vector, keyword
 uv run alphalens eval-retrieval --check-labels  # verify golden-set phrases exist (no API calls)
 uv run alphalens agent "Rank all companies by fiscal 2025 operating margin"
@@ -80,6 +81,58 @@ def _ingest_news(args: argparse.Namespace) -> int:
             total += r.inserted
             print(f"{r.ticker:<6} {r.fetched:>5} fetched  {r.inserted:>5} new")
     print(f"\n{total} new articles, {start} to {end}")
+    return 0
+
+
+def _cluster_news(args: argparse.Namespace) -> int:
+    import random
+
+    from sqlalchemy import select
+
+    from alphalens_core.db.models import NewsArticle
+    from alphalens_core.news.clustering import (
+        SIMILARITY_THRESHOLD,
+        cluster_articles,
+        embed_articles,
+    )
+
+    settings = get_settings()
+    with (
+        VoyageEmbedder(settings.voyage_api_key, settings.embedding_model) as embedder,
+        get_sync_sessionmaker()() as session,
+    ):
+        embedded = embed_articles(session, embedder)
+        print(f"Embedded {embedded} articles ({embedder.total_tokens:,} Voyage tokens)")
+        threshold = args.threshold or SIMILARITY_THRESHOLD
+        r = cluster_articles(session, threshold=threshold, dry_run=args.dry_run)
+        mode = " (dry run, nothing saved)" if args.dry_run else ""
+        print(
+            f"Clustered {r.articles} articles at threshold {threshold}{mode}: "
+            f"{r.new_clusters} new clusters, {r.joined} joined a cluster"
+        )
+
+        if args.show_pairs:
+            # Nearest earlier article per similarity band: read them to pick the threshold.
+            pairs = [a for a in r.assignments if a.nearest_similarity is not None]
+            ids = {a.article_id for a in pairs} | {a.nearest_id for a in pairs}
+            rows = session.execute(
+                select(NewsArticle.id, NewsArticle.title).where(NewsArticle.id.in_(ids))
+            )
+            titles = {row.id: row.title for row in rows}
+            rng = random.Random(0)
+            for lo, hi in [
+                (0.80, 0.85),
+                (0.85, 0.88),
+                (0.88, 0.90),
+                (0.90, 0.92),
+                (0.92, 0.95),
+                (0.95, 1.01),
+            ]:
+                band = [a for a in pairs if lo <= a.nearest_similarity < hi]  # type: ignore[operator]
+                print(f"\n== similarity {lo:.2f}-{min(hi, 1):.2f}: {len(band)} articles")
+                for a in rng.sample(band, min(args.show_pairs, len(band))):
+                    print(f"  {a.nearest_similarity:.3f}  {titles[a.article_id][:90]}")
+                    print(f"         {titles[a.nearest_id][:90]}")  # type: ignore[index]
     return 0
 
 
@@ -406,6 +459,18 @@ def main(argv: list[str] | None = None) -> int:
     news.add_argument("tickers", nargs="*", help="default: every company in the universe")
     news.add_argument("--days", type=int, default=7, help="how many days back (default 7)")
     news.set_defaults(func=_ingest_news)
+
+    cn = sub.add_parser("cluster-news", help="embed new articles and group same-story ones")
+    cn.add_argument("--threshold", type=float, help="cosine similarity to join (default 0.85)")
+    cn.add_argument("--dry-run", action="store_true", help="compute clusters but save nothing")
+    cn.add_argument(
+        "--show-pairs",
+        type=int,
+        default=0,
+        metavar="N",
+        help="print N sample nearest pairs per similarity band",
+    )
+    cn.set_defaults(func=_cluster_news)
 
     fin = sub.add_parser("ingest-financials", help="load XBRL financial facts for tickers")
     fin.add_argument("tickers", nargs="+")
