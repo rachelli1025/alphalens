@@ -13,12 +13,13 @@ Text that arrives before a tool_start is the model's preamble for that turn; cli
 should drop it at tool_start. The answer is the text after the last tool call, and
 `done` repeats it in full with citations.
 
-Stateless for now: one question per request. Conversations with history come later.
+This endpoint is stateless (one question, no history); /api/chat/conversations/{id}/messages
+streams the same events and keeps the conversation.
 """
 
 import json
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from typing import Annotated, Any
 
 import anthropic
@@ -74,7 +75,8 @@ class AgentDone(BaseModel):
     hit_tool_limit: bool
 
 
-AgentRunner = Callable[[str], Iterator[AgentEvent]]
+# (question, earlier (question, answer) pairs) -> events
+AgentRunner = Callable[[str, Sequence[tuple[str, str]]], Iterator[AgentEvent]]
 
 
 def get_agent_runner(
@@ -82,7 +84,7 @@ def get_agent_runner(
     embedder: Annotated[VoyageEmbedder, Depends(get_embedder)],
     reranker: Annotated[VoyageReranker, Depends(get_reranker)],
 ) -> AgentRunner:
-    def run(question: str) -> Iterator[AgentEvent]:
+    def run(question: str, history: Sequence[tuple[str, str]]) -> Iterator[AgentEvent]:
         # The session lives inside the generator: it must stay open while the response
         # streams, which is after the endpoint function has returned.
         settings = get_settings()
@@ -95,6 +97,7 @@ def get_agent_runner(
                 ctx,
                 list_companies(session),
                 effort=settings.agent_effort,
+                history=history,
             )
 
     return run
@@ -104,7 +107,7 @@ def _sse(event: str, data: Any) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
-def _done(event: Done) -> AgentDone:
+def done_payload(event: Done) -> AgentDone:
     r = event.result
     parts, sources = serialize_parts(r.parts)
     return AgentDone(
@@ -142,7 +145,7 @@ def event_stream(events: Iterator[AgentEvent]) -> Iterator[str]:
                     },
                 )
             elif isinstance(event, Done):
-                yield _sse("done", _done(event).model_dump())
+                yield _sse("done", done_payload(event).model_dump())
     except Exception:
         # The 200 status is already sent, so errors become an event. Details go to the
         # log only: provider errors include request IDs and account details.
@@ -150,14 +153,18 @@ def event_stream(events: Iterator[AgentEvent]) -> Iterator[str]:
         yield _sse("error", {"message": "the research agent failed; please try again"})
 
 
+def sse_response(events: Iterator[AgentEvent]) -> StreamingResponse:
+    return StreamingResponse(
+        event_stream(events),
+        media_type="text/event-stream",
+        # no-cache: proxies must not store it; X-Accel-Buffering: forward each event now.
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 # Plain `def`: the agent loop blocks, so Starlette iterates the stream in a thread.
 @router.post("/agent")
 def agent(
     req: AgentRequest, run: Annotated[AgentRunner, Depends(get_agent_runner)]
 ) -> StreamingResponse:
-    return StreamingResponse(
-        event_stream(run(req.question)),
-        media_type="text/event-stream",
-        # no-cache: proxies must not store it; X-Accel-Buffering: forward each event now.
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+    return sse_response(run(req.question, []))

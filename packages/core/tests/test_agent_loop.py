@@ -210,3 +210,16 @@ def test_stream_yields_events_in_order(ctx: ToolContext) -> None:
     assert "".join(e.text for e in events[4:6] if isinstance(e, TextDelta)) == "Answer"
     # Preamble text before the tool call is not part of the final answer.
     assert isinstance(done, Done) and done.result.text == "Answer"
+
+
+def test_history_goes_before_the_new_question(ctx: ToolContext) -> None:
+    claude = ScriptedClaude(
+        [_resp([SimpleNamespace(type="text", text="MSFT: 36%", citations=None)], "end_turn")]
+    )
+    history = [("Apple net margin 2025?", "Apple: 27%.")]
+    run_agent(claude, "m", "And Microsoft?", ctx, {}, history=history)  # type: ignore[arg-type]
+    assert claude.calls[0]["messages"] == [
+        {"role": "user", "content": "Apple net margin 2025?"},
+        {"role": "assistant", "content": "Apple: 27%."},
+        {"role": "user", "content": "And Microsoft?"},
+    ]

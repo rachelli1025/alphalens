@@ -441,7 +441,12 @@ GET    /healthz   /readyz   /metrics
 
 Built so far (W3): `POST /api/agent {question}` streams one stateless agent run as SSE events
 `tool_start`, `tool_end`, `text`, `done` (answer, citations, tool calls, cost) and `error`.
-The conversation endpoints add history on top of the same event stream.
+The conversation endpoints stream the same events and add `GET /api/chat/conversations`
+(recent list). Earlier turns go to the model as plain question/answer text only (last 10),
+not their tool calls or search results: follow-ups stay understandable and each turn
+costs about the same; the agent re-runs tools when it needs the data again. Messages
+store the full `done` payload so the UI can redraw past answers with citations.
+No accounts yet, so `user_id` is NULL and everyone with the access key shares the list.
 
 ---
 

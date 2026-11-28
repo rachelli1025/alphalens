@@ -1,11 +1,15 @@
-"""Core tables for W1: companies, filings, sections, chunks. See docs/DESIGN.md §10."""
+"""Tables: companies, filings, sections, chunks, financial facts, conversations and
+messages. See docs/DESIGN.md §10."""
 
+import uuid
 from datetime import date, datetime
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     Computed,
     Date,
     DateTime,
@@ -16,8 +20,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from alphalens_core.db.base import Base, TimestampMixin
@@ -157,4 +162,45 @@ class FinancialFact(TimestampMixin, Base):
             postgresql_nulls_not_distinct=True,  # point-in-time rows have no period_start
         ),
         Index("ix_financial_facts_lookup", "company_id", "concept", "fiscal_year"),
+    )
+
+
+class Conversation(TimestampMixin, Base):
+    """A research chat (DESIGN.md §10). The id is a random UUID: with no user accounts
+    yet, an unguessable id is what keeps one conversation from being found by number."""
+
+    __tablename__ = "conversations"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[str | None] = mapped_column(String(64))  # NULL until auth (F6)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    messages: Mapped[list["Message"]] = relationship(
+        back_populates="conversation", order_by="Message.id", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (Index("ix_conversations_updated_at", "updated_at"),)
+
+
+class Message(TimestampMixin, Base):
+    """One turn. content is JSON: {"text": ...} for user turns; for assistant turns the
+    full API result (answer, parts, sources, tool_calls, cost), so the UI can redraw it."""
+
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)  # user | assistant
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+    conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+    __table_args__ = (
+        CheckConstraint("role IN ('user', 'assistant')", name="role"),
+        Index("ix_messages_conversation_id", "conversation_id", "id"),
     )
