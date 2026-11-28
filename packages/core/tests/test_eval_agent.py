@@ -49,6 +49,9 @@ def test_numbers_in_reads_commas_decimals_and_signs() -> None:
         (416_161_000_000, "usd", "$416,161 million", True),
         (416_161_000_000, "usd", "$0.416 trillion", True),
         (416_161_000_000, "usd", "$391.0 billion", False),
+        (0.4836, "ratio", "debt to equity of 0.48", True),
+        (0.4836, "ratio", "debt to equity of 48%", True),
+        (0.4836, "ratio", "debt to equity of 0.55", False),
         (8.98, "plain", "diluted EPS of $8.98", True),
         (8.98, "plain", "diluted EPS of $9.10", False),
     ],
@@ -119,3 +122,22 @@ def test_dataset_loads_and_every_case_checks_something() -> None:
     assert len({c.id for c in cases}) == len(cases)
     for c in cases:
         assert c.tools or c.numbers or c.cite or c.decline, c.id
+
+
+def test_repeats_run_each_case_and_find_flaky_ones() -> None:
+    answers = iter(["fine", "fine", "fine", "oops"])
+
+    def run(question: str) -> AgentResult:
+        return _result(next(answers), cited=question == "stable" or next_is_cited.pop(0))
+
+    next_is_cited = [True, False]  # "flaky" passes once, fails once
+    cases = [AgentCase(id="stable", question="stable", cite=True),
+             AgentCase(id="flaky", question="flaky", cite=True)]  # fmt: skip
+    report = evaluate(cases, run, lambda sql: None, None, model="m", judge_model=None, repeats=2)
+    assert [(c.case.id, c.run, c.passed) for c in report.cases] == [
+        ("stable", 1, True),
+        ("stable", 2, True),
+        ("flaky", 1, True),
+        ("flaky", 2, False),
+    ]
+    assert report.flaky() == ["flaky"]

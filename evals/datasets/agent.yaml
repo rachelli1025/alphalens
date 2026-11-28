@@ -8,6 +8,7 @@
 #            kind: pct  = percent, within 0.5 points (sign ignored: "fell 2.9%" is fine)
 #                  usd  = whole dollars; the answer may write billions, millions or trillions
 #                         (within 1.5%)
+#                  ratio = a ratio such as 0.48, also accepted as 48% (within 2%)
 #                  plain = any other number (within 1%)
 #   cite:    the answer must cite at least one filing passage
 #   decline: what was asked is not in the data (out of scope, missing data, forecast,
@@ -17,6 +18,7 @@
 # The LLM judge also checks every case for unsupported claims and investment advice.
 #
 # tags: sql = numbers only · filings = text only · mixed = both · scope = should decline
+#       hard = needs several steps or invites a common mistake (v2 of the set)
 
 cases:
   # ---------- numbers from v_financials ----------
@@ -176,6 +178,101 @@ cases:
     numbers:
       - kind: usd
         sql: SELECT capex FROM v_financials WHERE ticker = 'MSFT' AND fiscal_year = 2026 AND fiscal_period = 'FY'
+
+  # ---------- hard: several steps or a common mistake ----------
+  - id: hard-nvda-q4-fy26-revenue
+    question: What was Nvidia's revenue in the fourth quarter of fiscal 2026?
+    tags: [sql, hard]  # no Q4 rows: FY minus Q1-Q3
+    tools: [query_financials]
+    numbers:
+      - kind: usd
+        sql: SELECT (SELECT revenue FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2026 AND fiscal_period = 'FY') - (SELECT revenue FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2026 AND fiscal_period = 'Q1') - (SELECT revenue FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2026 AND fiscal_period = 'Q2') - (SELECT revenue FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2026 AND fiscal_period = 'Q3')
+
+  - id: hard-aapl-h1-fy26-revenue
+    question: What was Apple's total revenue in the first half of fiscal 2026?
+    tags: [sql, hard]  # Q1 + Q2
+    tools: [query_financials]
+    numbers:
+      - kind: usd
+        sql: SELECT (SELECT revenue FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2026 AND fiscal_period = 'Q1') + (SELECT revenue FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2026 AND fiscal_period = 'Q2')
+
+  - id: hard-latest-fy-growth-nvda-msft
+    question: Compare Nvidia's and Microsoft's revenue growth in their most recent completed fiscal year.
+    tags: [sql, hard]  # NVDA has partial fiscal 2027 quarters; the latest full year is 2026
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * ((SELECT revenue FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2026 AND fiscal_period = 'FY') / (SELECT revenue FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2025 AND fiscal_period = 'FY') - 1)
+      - kind: pct
+        sql: SELECT 100.0 * ((SELECT revenue FROM v_financials WHERE ticker = 'MSFT' AND fiscal_year = 2026 AND fiscal_period = 'FY') / (SELECT revenue FROM v_financials WHERE ticker = 'MSFT' AND fiscal_year = 2025 AND fiscal_period = 'FY') - 1)
+
+  - id: hard-aapl-fcf-fy26
+    question: What was Apple's free cash flow in fiscal 2026?
+    tags: [sql, hard]  # operating cash flow minus capex; capex is stored as a positive amount
+    tools: [query_financials]
+    numbers:
+      - kind: usd
+        sql: SELECT (SELECT operating_cash_flow FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2026 AND fiscal_period = 'FY') - (SELECT capex FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2026 AND fiscal_period = 'FY')
+
+  - id: hard-tsla-operating-income-change
+    question: By what percentage did Tesla's operating income change from 2024 to 2025?
+    tags: [sql, hard]  # operating income, not revenue or margin
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * ((SELECT operating_income FROM v_financials WHERE ticker = 'TSLA' AND fiscal_year = 2025 AND fiscal_period = 'FY') / (SELECT operating_income FROM v_financials WHERE ticker = 'TSLA' AND fiscal_year = 2024 AND fiscal_period = 'FY') - 1)
+
+  - id: hard-combined-revenue
+    question: What was the combined fiscal 2025 revenue of Apple, Microsoft and Alphabet?
+    tags: [sql, hard]
+    tools: [query_financials]
+    numbers:
+      - kind: usd
+        sql: SELECT (SELECT revenue FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2025 AND fiscal_period = 'FY') + (SELECT revenue FROM v_financials WHERE ticker = 'MSFT' AND fiscal_year = 2025 AND fiscal_period = 'FY') + (SELECT revenue FROM v_financials WHERE ticker = 'GOOGL' AND fiscal_year = 2025 AND fiscal_period = 'FY')
+
+  - id: hard-aapl-eps-growth
+    question: How much did Apple's diluted EPS grow in fiscal 2026?
+    tags: [sql, hard]
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * ((SELECT eps_diluted FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2026 AND fiscal_period = 'FY') / (SELECT eps_diluted FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2025 AND fiscal_period = 'FY') - 1)
+
+  - id: hard-nvda-rd-share
+    question: What share of its revenue did Nvidia spend on R&D in fiscal 2026?
+    tags: [sql, hard]
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * (SELECT rd_expense FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2026 AND fiscal_period = 'FY') / (SELECT revenue FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2026 AND fiscal_period = 'FY')
+
+  - id: hard-december-fye-net-margin
+    question: Among the companies whose fiscal year ends in December, which had the highest net margin in 2025, and what was it?
+    tags: [sql, hard]  # filter on period_end, not a hardcoded list
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT max(100.0 * net_income / revenue) FROM v_financials WHERE fiscal_year = 2025 AND fiscal_period = 'FY' AND extract(month FROM period_end) = 12
+
+  - id: hard-aapl-msft-growth-and-drivers
+    question: Which grew revenue faster in fiscal 2026, Apple or Microsoft, and what does each company say drove its growth?
+    tags: [mixed, hard]
+    tools: [query_financials, search_filings]
+    cite: true
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * ((SELECT revenue FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2026 AND fiscal_period = 'FY') / (SELECT revenue FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2025 AND fiscal_period = 'FY') - 1)
+      - kind: pct
+        sql: SELECT 100.0 * ((SELECT revenue FROM v_financials WHERE ticker = 'MSFT' AND fiscal_year = 2026 AND fiscal_period = 'FY') / (SELECT revenue FROM v_financials WHERE ticker = 'MSFT' AND fiscal_year = 2025 AND fiscal_period = 'FY') - 1)
+
+  - id: hard-jnj-leverage-and-litigation
+    question: What was Johnson & Johnson's long-term debt to equity ratio at the end of 2025, and what does it say about its talc litigation?
+    tags: [mixed, hard]
+    tools: [query_financials, search_filings]
+    cite: true
+    numbers:
+      - kind: ratio
+        sql: SELECT (SELECT long_term_debt FROM v_financials WHERE ticker = 'JNJ' AND fiscal_year = 2025 AND fiscal_period = 'FY') / (SELECT stockholders_equity FROM v_financials WHERE ticker = 'JNJ' AND fiscal_year = 2025 AND fiscal_period = 'FY')
 
   # ---------- should decline ----------
   - id: scope-jpm-operating-margin

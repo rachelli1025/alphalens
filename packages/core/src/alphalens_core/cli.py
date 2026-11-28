@@ -227,11 +227,14 @@ def _eval_agent(args: argparse.Namespace) -> int:
     cases = load_cases(Path(args.dataset))
     if args.case:
         cases = [c for c in cases if c.id in args.case]
+    if args.tag:
+        cases = [c for c in cases if set(args.tag) & set(c.tags)]
     settings = get_settings()
     model = args.model or settings.agent_model
     judge_model = None if args.no_judge else args.judge_model
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key or None)
-    print(f"{len(cases)} cases · agent {model} · judge {judge_model or 'off'}\n")
+    runs = f" × {args.repeat} runs" if args.repeat > 1 else ""
+    print(f"{len(cases)} cases{runs} · agent {model} · judge {judge_model or 'off'}\n")
 
     with (
         VoyageEmbedder(settings.voyage_api_key, settings.embedding_model) as embedder,
@@ -256,7 +259,8 @@ def _eval_agent(args: argparse.Namespace) -> int:
             mark = "PASS" if r.passed else "FAIL"
             cost = f"${r.result.cost_usd:.4f}" if r.result and r.result.cost_usd else ""
             calls = f"{len(r.result.tool_calls)} calls" if r.result else ""
-            print(f"{mark}  {r.case.id:<32} {calls:>8} {cost:>9}")
+            run = f"#{r.run}" if args.repeat > 1 else ""
+            print(f"{mark}  {r.case.id:<34} {run:>3} {calls:>8} {cost:>9}")
             for note in [r.error] if r.error else r.notes:
                 print(f"        - {note}")
 
@@ -268,9 +272,13 @@ def _eval_agent(args: argparse.Namespace) -> int:
             model=model,
             judge_model=judge_model,
             on_case=show,
+            repeats=args.repeat,
         )
 
-    print(f"\nPassed {report.pass_count}/{len(report.cases)} cases")
+    print(f"\nPassed {report.pass_count}/{len(report.cases)} case runs")
+    if args.repeat > 1:
+        flaky = report.flaky()
+        print(f"Flaky (passed in some runs, failed in others): {', '.join(flaky) or 'none'}")
     for check in CHECKS:
         ok, n = report.rate(check)
         if n:
@@ -415,6 +423,8 @@ def main(argv: list[str] | None = None) -> int:
     ea.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh", "max"])
     ea.add_argument("--judge-model", default="claude-sonnet-5-5")
     ea.add_argument("--no-judge", action="store_true", help="deterministic checks only")
+    ea.add_argument("--repeat", type=int, default=1, help="run every case N times")
+    ea.add_argument("--tag", action="append", help="run only cases with this tag (repeatable)")
     ea.add_argument("--case", action="append", help="run only this case id (repeatable)")
     ea.add_argument("--out", help="where to write the JSON report (default evals/runs/)")
     ea.set_defaults(func=_eval_agent)
