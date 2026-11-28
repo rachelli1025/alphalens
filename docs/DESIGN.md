@@ -245,7 +245,8 @@ Rules learned from the data:
 ```
 fetch → url_hash dedup → embed(title + summary)
   → cosine vs same-ticker articles from the last 72h
-       ≥ 0.90 → attach to the existing event_cluster
+       ≥ 0.85 → attach to the existing event_cluster   (0.90 in the first draft;
+                 measured on 30 days of news, see news/clustering.py)
        else   → create a new cluster
   → structured extraction (one call per new cluster) → news_events
 ```
