@@ -109,28 +109,40 @@ function parseMessage(raw: string): AgentEvent | null {
   return { event, data: JSON.parse(data.join("\n")) } as AgentEvent;
 }
 
+function headersFor(accessKey: string): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (accessKey) headers["X-Access-Key"] = accessKey;
+  return headers;
+}
+
+async function check(res: Response): Promise<Response> {
+  if (res.status === 401) {
+    throw new UnauthorizedError("Access key missing or wrong. Enter the access key to ask questions.");
+  }
+  if (!res.ok) throw new Error(`${res.status}: ${res.statusText}`);
+  return res;
+}
+
 /**
- * POST /api/agent and call onEvent for each Server-Sent Event as it arrives.
+ * POST and call onEvent for each Server-Sent Event as it arrives.
  * EventSource cannot send a POST body or headers, so this reads the stream directly.
  */
-export async function streamAgent(
-  question: string,
+async function streamEvents(
+  path: string,
+  body: unknown,
   accessKey: string,
   onEvent: (e: AgentEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (accessKey) headers["X-Access-Key"] = accessKey;
-  const res = await fetch(`${API_URL}/api/agent`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ question }),
-    signal,
-  });
-  if (res.status === 401) {
-    throw new UnauthorizedError("Access key missing or wrong. Enter the access key to ask questions.");
-  }
-  if (!res.ok || !res.body) throw new Error(`${res.status}: ${res.statusText}`);
+  const res = await check(
+    await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: headersFor(accessKey),
+      body: JSON.stringify(body),
+      signal,
+    }),
+  );
+  if (!res.body) throw new Error("empty response");
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
@@ -146,4 +158,62 @@ export async function streamAgent(
       if (parsed) onEvent(parsed);
     }
   }
+}
+
+/** POST /api/agent: one question, no history. */
+export function streamAgent(
+  question: string,
+  accessKey: string,
+  onEvent: (e: AgentEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return streamEvents("/api/agent", { question }, accessKey, onEvent, signal);
+}
+
+// ---------- conversations (apps/api/app/routers/chat.py) ----------
+
+export type Conversation = { id: string; title: string; created_at: string; updated_at: string };
+
+export type StoredMessage =
+  | { id: number; role: "user"; content: { text: string }; created_at: string }
+  | { id: number; role: "assistant"; content: AgentDone; created_at: string };
+
+export type ConversationDetail = Conversation & { messages: StoredMessage[] };
+
+export async function createConversation(title: string, accessKey: string): Promise<Conversation> {
+  const res = await fetch(`${API_URL}/api/chat/conversations`, {
+    method: "POST",
+    headers: headersFor(accessKey),
+    body: JSON.stringify({ title }),
+  });
+  return (await check(res)).json();
+}
+
+export async function listConversations(accessKey: string): Promise<Conversation[]> {
+  const res = await fetch(`${API_URL}/api/chat/conversations`, { headers: headersFor(accessKey) });
+  return (await check(res)).json();
+}
+
+export async function getConversation(id: string, accessKey: string): Promise<ConversationDetail> {
+  const res = await fetch(`${API_URL}/api/chat/conversations/${encodeURIComponent(id)}`, {
+    headers: headersFor(accessKey),
+  });
+  return (await check(res)).json();
+}
+
+/** Ask within a conversation: the server adds earlier turns and saves this one. */
+export function streamMessage(
+  conversationId: string,
+  question: string,
+  accessKey: string,
+  onEvent: (e: AgentEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return streamEvents(
+    `/api/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { question },
+    accessKey,
+    onEvent,
+    signal,
+  );
 }

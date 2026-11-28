@@ -17,7 +17,7 @@ Rules the API depends on:
 """
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -144,9 +144,14 @@ def stream_agent(
     *,
     effort: str = "medium",
     max_tool_calls: int = MAX_TOOL_CALLS,
+    history: Sequence[tuple[str, str]] = (),
 ) -> Iterator[AgentEvent]:
+    """history: earlier (question, answer) pairs of the conversation, oldest first."""
     system = SYSTEM_PROMPT.format(companies="\n".join(f"{t}: {n}" for t, n in companies.items()))
-    messages: list[dict[str, Any]] = [{"role": "user", "content": question}]
+    messages: list[dict[str, Any]] = []
+    for q, a in history:
+        messages += [{"role": "user", "content": q}, {"role": "assistant", "content": a}]
+    messages.append({"role": "user", "content": question})
     result = AgentResult(parts=[], tool_calls=[], sql_queries=ctx.sql_queries, model=model)
     tools_allowed = True
 
@@ -228,10 +233,18 @@ def run_agent(
     *,
     effort: str = "medium",
     max_tool_calls: int = MAX_TOOL_CALLS,
+    history: Sequence[tuple[str, str]] = (),
 ) -> AgentResult:
     """Run to completion and return the result (for the CLI and evals)."""
     for event in stream_agent(
-        client, model, question, ctx, companies, effort=effort, max_tool_calls=max_tool_calls
+        client,
+        model,
+        question,
+        ctx,
+        companies,
+        effort=effort,
+        max_tool_calls=max_tool_calls,
+        history=history,
     ):
         if isinstance(event, Done):
             return event.result

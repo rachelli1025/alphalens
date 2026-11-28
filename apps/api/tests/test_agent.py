@@ -39,7 +39,7 @@ def parse_sse(body: str) -> list[tuple[str, Any]]:
     return events
 
 
-def scripted(question: str) -> Iterator[Any]:
+def scripted(question: str, history: Any = ()) -> Iterator[Any]:
     call = ToolCall(
         "query_financials", {"sql": "SELECT 1"}, "SQL: 1 rows", False, "SELECT 1 LIMIT 500"
     )
@@ -92,7 +92,7 @@ def test_agent_streams_tool_status_text_and_done(client: TestClient) -> None:
 
 
 def test_failures_mid_stream_become_an_error_event(client: TestClient) -> None:
-    def failing(question: str) -> Iterator[Any]:
+    def failing(question: str, history: Any = ()) -> Iterator[Any]:
         yield ToolStart("t1", "search_filings", {"query": "x"})
         raise RuntimeError("Voyage said: account 1234 over quota")
 
