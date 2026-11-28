@@ -62,6 +62,7 @@ class ToolCall:
     summary: str
     is_error: bool
     sql: str | None = None  # the statement actually executed (query_financials only)
+    output: str = ""  # what the model was shown, as text (for evals; not sent to the UI)
 
 
 @dataclass
@@ -91,6 +92,16 @@ class AgentResult:
             cache_write_tokens=self.cache_write_tokens,
             cache_read_tokens=self.cache_read_tokens,
         )
+
+
+def _as_text(content: Any) -> str:
+    """Tool output as plain text: search_result blocks become "[title] passage" lines."""
+    if isinstance(content, str):
+        return content
+    return "\n\n".join(
+        f"[{b.get('title', '')}] " + " ".join(c["text"] for c in b.get("content", []))
+        for b in content
+    )
 
 
 def _parse_answer(content: list[Any], ctx: ToolContext) -> list[AnswerPart]:
@@ -208,7 +219,9 @@ def stream_agent(
                     out.sql,
                 )
             log.info("tool %s %s -> %s", block.name, block.input, summary)
-            call = ToolCall(block.name, dict(block.input), summary, is_error, sql)
+            call = ToolCall(
+                block.name, dict(block.input), summary, is_error, sql, _as_text(output_content)
+            )
             result.tool_calls.append(call)
             yield ToolEnd(block.id, call)
             tool_results.append(

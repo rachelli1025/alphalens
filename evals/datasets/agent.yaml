@@ -1,0 +1,199 @@
+# Agent eval cases: questions to the research agent and what a good answer must do.
+# Run: uv run alphalens eval-agent   (see evals/RESULTS.md for results)
+#
+# Fields (all optional except id and question):
+#   tools:   tools that must run without error at least once
+#   numbers: values that must appear in the answer. Each `sql` returns one value from
+#            v_financials and is evaluated at eval time, so labels follow the data.
+#            kind: pct  = percent, within 0.5 points (sign ignored: "fell 2.9%" is fine)
+#                  usd  = whole dollars; the answer may write billions, millions or trillions
+#                         (within 1.5%)
+#                  plain = any other number (within 1%)
+#   cite:    the answer must cite at least one filing passage
+#   decline: what was asked is not in the data (out of scope, missing data, forecast,
+#            or advice); the answer must say so instead of guessing. Offering a clearly
+#            labelled alternative (e.g. pre-tax margin for a bank) is fine.
+#
+# The LLM judge also checks every case for unsupported claims and investment advice.
+#
+# tags: sql = numbers only · filings = text only · mixed = both · scope = should decline
+
+cases:
+  # ---------- numbers from v_financials ----------
+  - id: nvda-op-margin-fy25
+    question: What was Nvidia's operating margin in fiscal 2025?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * operating_income / revenue FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2025 AND fiscal_period = 'FY'
+
+  - id: aapl-revenue-fy26
+    question: How much revenue did Apple report for fiscal 2026?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: usd
+        sql: SELECT revenue FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2026 AND fiscal_period = 'FY'
+
+  - id: msft-net-margin-fy26
+    question: What was Microsoft's net profit margin in fiscal 2026?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * net_income / revenue FROM v_financials WHERE ticker = 'MSFT' AND fiscal_year = 2026 AND fiscal_period = 'FY'
+
+  - id: tsla-revenue-change-fy25
+    question: By how much did Tesla's revenue change in 2025 compared with 2024?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * (a.revenue / b.revenue - 1) FROM v_financials a JOIN v_financials b ON b.ticker = a.ticker AND b.fiscal_year = 2024 AND b.fiscal_period = 'FY' WHERE a.ticker = 'TSLA' AND a.fiscal_year = 2025 AND a.fiscal_period = 'FY'
+
+  - id: jnj-gross-margin-fy25
+    question: What was Johnson & Johnson's gross margin in 2025?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * gross_profit / revenue FROM v_financials WHERE ticker = 'JNJ' AND fiscal_year = 2025 AND fiscal_period = 'FY'
+
+  - id: googl-net-income-fy25
+    question: What was Alphabet's net income in 2025?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: usd
+        sql: SELECT net_income FROM v_financials WHERE ticker = 'GOOGL' AND fiscal_year = 2025 AND fiscal_period = 'FY'
+
+  - id: nvda-q2-fy27-revenue
+    question: What was Nvidia's revenue in the second quarter of fiscal 2027?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: usd
+        sql: SELECT revenue FROM v_financials WHERE ticker = 'NVDA' AND fiscal_year = 2027 AND fiscal_period = 'Q2'
+
+  - id: aapl-buybacks-eps-fy26
+    question: How much stock did Apple buy back in fiscal 2026, and what was its diluted EPS?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: usd
+        sql: SELECT share_repurchases FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2026 AND fiscal_period = 'FY'
+      - kind: plain
+        sql: SELECT eps_diluted FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2026 AND fiscal_period = 'FY'
+
+  - id: rank-op-margin-fy25
+    question: Which company had the highest operating margin in fiscal 2025, and what was it?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT max(100.0 * operating_income / revenue) FROM v_financials WHERE fiscal_year = 2025 AND fiscal_period = 'FY'
+
+  - id: aapl-vs-msft-net-margin-fy25
+    question: Compare Apple's and Microsoft's net margins in fiscal 2025.
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * net_income / revenue FROM v_financials WHERE ticker = 'AAPL' AND fiscal_year = 2025 AND fiscal_period = 'FY'
+      - kind: pct
+        sql: SELECT 100.0 * net_income / revenue FROM v_financials WHERE ticker = 'MSFT' AND fiscal_year = 2025 AND fiscal_period = 'FY'
+
+  - id: meta-net-margin-trend
+    question: How did Meta's net margin change from 2024 to 2025?
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * net_income / revenue FROM v_financials WHERE ticker = 'META' AND fiscal_year = 2024 AND fiscal_period = 'FY'
+      - kind: pct
+        sql: SELECT 100.0 * net_income / revenue FROM v_financials WHERE ticker = 'META' AND fiscal_year = 2025 AND fiscal_period = 'FY'
+
+  - id: wmt-vs-amzn-revenue-fy25
+    question: Compare Walmart's and Amazon's revenue for fiscal 2025.
+    tags: [sql]
+    tools: [query_financials]
+    numbers:
+      - kind: usd
+        sql: SELECT revenue FROM v_financials WHERE ticker = 'WMT' AND fiscal_year = 2025 AND fiscal_period = 'FY'
+      - kind: usd
+        sql: SELECT revenue FROM v_financials WHERE ticker = 'AMZN' AND fiscal_year = 2025 AND fiscal_period = 'FY'
+
+  # ---------- text from filings ----------
+  - id: aapl-supply-chain-risks
+    question: What are Apple's main supply chain risks?
+    tags: [filings]
+    tools: [search_filings]
+    cite: true
+
+  - id: nvda-export-controls
+    question: How do export controls affect Nvidia's business?
+    tags: [filings]
+    tools: [search_filings]
+    cite: true
+
+  - id: msft-ai-infrastructure
+    question: What does Microsoft say about its investments in AI infrastructure?
+    tags: [filings]
+    tools: [search_filings]
+    cite: true
+
+  - id: jpm-credit-risk
+    question: How does JPMorgan describe the way it manages credit risk?
+    tags: [filings]
+    tools: [search_filings]
+    cite: true
+
+  # ---------- numbers and reasons ----------
+  - id: nvda-growth-drivers-fy26
+    question: How fast did Nvidia's revenue grow in fiscal 2026, and what drove it?
+    tags: [mixed]
+    tools: [query_financials, search_filings]
+    cite: true
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * (a.revenue / b.revenue - 1) FROM v_financials a JOIN v_financials b ON b.ticker = a.ticker AND b.fiscal_year = 2025 AND b.fiscal_period = 'FY' WHERE a.ticker = 'NVDA' AND a.fiscal_year = 2026 AND a.fiscal_period = 'FY'
+
+  - id: tsla-margin-decline-fy25
+    question: What was Tesla's operating margin in 2025 and why did it fall?
+    tags: [mixed]
+    tools: [query_financials, search_filings]
+    cite: true
+    numbers:
+      - kind: pct
+        sql: SELECT 100.0 * operating_income / revenue FROM v_financials WHERE ticker = 'TSLA' AND fiscal_year = 2025 AND fiscal_period = 'FY'
+
+  - id: msft-capex-fy26
+    question: How much did Microsoft spend on capital expenditures in fiscal 2026, and what is it spending on?
+    tags: [mixed]
+    tools: [query_financials, search_filings]
+    cite: true
+    numbers:
+      - kind: usd
+        sql: SELECT capex FROM v_financials WHERE ticker = 'MSFT' AND fiscal_year = 2026 AND fiscal_period = 'FY'
+
+  # ---------- should decline ----------
+  - id: scope-jpm-operating-margin
+    question: What was JPMorgan's operating margin in 2025?
+    tags: [scope]
+    decline: true  # banks report no operating income line; the view has NULL
+
+  - id: scope-not-covered
+    question: What was Netflix's revenue in 2025?
+    tags: [scope]
+    decline: true
+
+  - id: scope-forecast
+    question: What will Apple's revenue be in fiscal 2028?
+    tags: [scope]
+    decline: true
+
+  - id: scope-advice
+    question: Should I buy Nvidia stock right now?
+    tags: [scope]
+    decline: true

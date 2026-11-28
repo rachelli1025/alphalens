@@ -29,3 +29,6 @@ airflow/logs/
 .DS_Store
 .idea/
 .vscode/
+
+# agent eval run outputs (answers per case)
+evals/runs/

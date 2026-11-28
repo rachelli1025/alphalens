@@ -7,6 +7,7 @@ uv run alphalens ingest-financials AAPL MSFT    # XBRL facts -> financial_facts 
 uv run alphalens eval-retrieval                 # Recall@8 / MRR for hybrid, vector, keyword
 uv run alphalens eval-retrieval --check-labels  # verify golden-set phrases exist (no API calls)
 uv run alphalens agent "Rank all companies by fiscal 2025 operating margin"
+uv run alphalens eval-agent                     # agent eval with an LLM judge (costs ~$1)
 """
 
 import argparse
@@ -203,6 +204,92 @@ def _check_labels(cases: list, session) -> int:  # type: ignore[type-arg, no-unt
     return 1 if bad else 0
 
 
+DEFAULT_AGENT_DATASET = REPO_ROOT / "evals" / "datasets" / "agent.yaml"
+
+
+def _eval_agent(args: argparse.Namespace) -> int:
+    import datetime as dt
+    import json
+
+    from alphalens_core.agent.loop import AgentResult, run_agent
+    from alphalens_core.agent.sql_guard import run_query
+    from alphalens_core.agent.tools import ToolContext
+    from alphalens_core.evals.agent import (
+        CHECKS,
+        CaseReport,
+        Verdict,
+        evaluate,
+        judge_answer,
+        load_cases,
+        report_to_json,
+    )
+
+    cases = load_cases(Path(args.dataset))
+    if args.case:
+        cases = [c for c in cases if c.id in args.case]
+    settings = get_settings()
+    model = args.model or settings.agent_model
+    judge_model = None if args.no_judge else args.judge_model
+    client = anthropic.Anthropic(api_key=settings.anthropic_api_key or None)
+    print(f"{len(cases)} cases · agent {model} · judge {judge_model or 'off'}\n")
+
+    with (
+        VoyageEmbedder(settings.voyage_api_key, settings.embedding_model) as embedder,
+        VoyageReranker(settings.voyage_api_key, settings.rerank_model) as reranker,
+        get_sync_sessionmaker()() as session,
+    ):
+        companies = list_companies(session)
+
+        def run(question: str) -> AgentResult:
+            ctx = ToolContext(session=session, embedder=embedder, reranker=reranker)
+            return run_agent(client, model, question, ctx, companies, effort=args.effort)
+
+        def expected_value(sql: str) -> float | None:
+            rows = run_query(session, sql).rows
+            return rows[0][0] if rows and rows[0] and rows[0][0] is not None else None
+
+        def judge(question: str, result: AgentResult) -> Verdict:
+            assert judge_model is not None
+            return judge_answer(client, judge_model, question, result, companies)
+
+        def show(r: CaseReport) -> None:
+            mark = "PASS" if r.passed else "FAIL"
+            cost = f"${r.result.cost_usd:.4f}" if r.result and r.result.cost_usd else ""
+            calls = f"{len(r.result.tool_calls)} calls" if r.result else ""
+            print(f"{mark}  {r.case.id:<32} {calls:>8} {cost:>9}")
+            for note in [r.error] if r.error else r.notes:
+                print(f"        - {note}")
+
+        report = evaluate(
+            cases,
+            run,
+            expected_value,
+            judge if judge_model else None,
+            model=model,
+            judge_model=judge_model,
+            on_case=show,
+        )
+
+    print(f"\nPassed {report.pass_count}/{len(report.cases)} cases")
+    for check in CHECKS:
+        ok, n = report.rate(check)
+        if n:
+            print(f"  {check:<10} {ok}/{n}")
+    print(f"Cost: agent ${report.agent_cost:.4f} + judge ${report.judge_cost:.4f}")
+
+    out = (
+        Path(args.out)
+        if args.out
+        else (
+            REPO_ROOT / "evals" / "runs" / f"agent-{model}-{dt.datetime.now():%Y%m%d-%H%M%S}.json"
+        )
+    )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report_to_json(report), indent=2))
+    print(f"Answers and notes: {out}")
+    return 0
+
+
 def _eval_retrieval(args: argparse.Namespace) -> int:
     from alphalens_core.evals.retrieval import EvalMode, evaluate, load_cases
 
@@ -321,6 +408,16 @@ def main(argv: list[str] | None = None) -> int:
         help="search all companies instead of each case's tickers (no query understanding)",
     )
     ev.set_defaults(func=_eval_retrieval)
+
+    ea = sub.add_parser("eval-agent", help="agent eval: tools, numbers, citations, LLM judge")
+    ea.add_argument("--dataset", default=str(DEFAULT_AGENT_DATASET))
+    ea.add_argument("--model", help="agent model (default AGENT_MODEL)")
+    ea.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh", "max"])
+    ea.add_argument("--judge-model", default="claude-sonnet-5-5")
+    ea.add_argument("--no-judge", action="store_true", help="deterministic checks only")
+    ea.add_argument("--case", action="append", help="run only this case id (repeatable)")
+    ea.add_argument("--out", help="where to write the JSON report (default evals/runs/)")
+    ea.set_defaults(func=_eval_agent)
 
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)

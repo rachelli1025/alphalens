@@ -114,7 +114,12 @@ def done_payload(event: Done) -> AgentDone:
         answer=r.text,
         parts=parts,
         sources=sources,
-        tool_calls=[ToolCallOut(**vars(c)) for c in r.tool_calls],
+        tool_calls=[
+            ToolCallOut(
+                name=c.name, input=c.input, summary=c.summary, is_error=c.is_error, sql=c.sql
+            )
+            for c in r.tool_calls
+        ],
         model=r.model,
         input_tokens=r.input_tokens,
         output_tokens=r.output_tokens,
