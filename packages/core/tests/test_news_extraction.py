@@ -14,6 +14,8 @@ from alphalens_core.news.extraction import (
     effective_trade_date,
     extract_cluster,
     extract_pending,
+    ingest_batch,
+    submit_batch,
 )
 
 COMPANIES = {"AAPL": "Apple Inc.", "MSFT": "Microsoft Corp"}
@@ -147,3 +149,59 @@ def test_extract_pending_writes_events_once(session: Session) -> None:
     calls = len(claude.calls)
     extract_pending(session, claude, "claude-haiku-5-5")  # type: ignore[arg-type]
     assert len(claude.calls) == calls  # already extracted: not sent again
+
+
+class FakeBatches:
+    """client.messages.batches: create, then results with one success and one error."""
+
+    def __init__(self) -> None:
+        self.requests: list[dict[str, Any]] = []
+
+    def create(self, requests: list[dict[str, Any]]) -> SimpleNamespace:
+        self.requests = requests
+        return SimpleNamespace(id="batch_1")
+
+    def results(self, batch_id: str) -> list[SimpleNamespace]:
+        message = FakeClaude()._create()
+        ok = self.requests[0]["custom_id"]
+        return [
+            SimpleNamespace(
+                custom_id=ok, result=SimpleNamespace(type="succeeded", message=message)
+            ),
+            SimpleNamespace(custom_id="cluster-999999999", result=SimpleNamespace(type="errored")),
+        ]
+
+
+def test_batch_round_trip(session: Session) -> None:
+    cluster = EventCluster(first_seen_at=CLUSTER.published_at, article_count=1)
+    session.add(cluster)
+    session.flush()
+    session.add(
+        NewsArticle(
+            provider="test",
+            source="Reuters",
+            url=f"{PREFIX}batch",
+            url_hash="extract-test-batch",
+            title="Apple beats estimates",
+            tickers=["AAPL"],
+            published_at=CLUSTER.published_at,
+            cluster_id=cluster.id,
+        )
+    )
+    session.commit()
+
+    batches = FakeBatches()
+    client = SimpleNamespace(messages=SimpleNamespace(batches=batches))
+    batch_id, n = submit_batch(session, client, "claude-haiku-5-5")  # type: ignore[arg-type]
+    assert batch_id == "batch_1" and n >= 1
+    ours = [r for r in batches.requests if r["custom_id"] == f"cluster-{cluster.id}"]
+    assert ours and ours[0]["params"]["model"] == "claude-haiku-5-5"
+    batches.requests = ours  # results() answers for this cluster first
+
+    run = ingest_batch(session, client, "batch_1")  # type: ignore[arg-type]
+    assert (run.clusters, run.events, run.failed) == (1, 2, 1)
+    assert run.cost_usd == pytest.approx((700 * 0.10 + 150 * 0.50) / 1e6 / 2)  # half price
+    assert (
+        session.scalar(select(EventCluster.extracted_at).where(EventCluster.id == cluster.id))
+        is not None
+    )

@@ -85,3 +85,149 @@ def summarize(expected: list[str], results: list[dict[str, Any] | None]) -> dict
     if missing:
         raise PipelineError(f"no result for {missing}")
     return summary
+
+
+# ---------- news (news_ingest, news_backfill) ----------
+
+LIVE_NEWS_DAYS = 2  # today and yesterday: covers the UTC date boundary and late items
+LIVE_EXTRACT_DAYS = 3  # live runs extract only recent clusters; backfills use batches
+LIVE_EXTRACT_LIMIT = 1500  # cost guard: about $0.40 a run at Haiku prices
+
+
+def refresh_news(ticker: str, start: str | None = None, end: str | None = None) -> dict[str, Any]:
+    """Fetch one company's news; by default the last LIVE_NEWS_DAYS days."""
+    from datetime import UTC, date, datetime, timedelta
+
+    from alphalens_core.ingest.news import ingest_news
+    from alphalens_core.news.finnhub import FinnhubClient
+
+    today = datetime.now(UTC).date()
+    lo = date.fromisoformat(start) if start else today - timedelta(days=LIVE_NEWS_DAYS - 1)
+    hi = date.fromisoformat(end) if end else today
+    s = get_settings()
+    with FinnhubClient(s.finnhub_api_key) as finnhub, get_sync_sessionmaker()() as session:
+        r = ingest_news(session, finnhub, ticker, lo, hi)
+        return {"ticker": r.ticker, "fetched": r.fetched, "new": r.inserted}
+
+
+def cluster_news() -> dict[str, Any]:
+    """Embed new articles and assign them to event clusters."""
+    from alphalens_core.news.clustering import cluster_articles, embed_articles
+
+    s = get_settings()
+    with (
+        VoyageEmbedder(s.voyage_api_key, s.embedding_model) as embedder,
+        get_sync_sessionmaker()() as session,
+    ):
+        embedded = embed_articles(session, embedder)
+        r = cluster_articles(session)
+        return {
+            "embedded": embedded,
+            "voyage_tokens": embedder.total_tokens,
+            "clustered": r.articles,
+            "new_clusters": r.new_clusters,
+        }
+
+
+def extract_recent_news() -> dict[str, Any]:
+    """LLM extraction for recent pending clusters, newest first, capped per run."""
+    from datetime import UTC, datetime, timedelta
+
+    import anthropic
+
+    from alphalens_core.news.extraction import extract_pending
+
+    s = get_settings()
+    client = anthropic.Anthropic(api_key=s.anthropic_api_key or None)
+    since = datetime.now(UTC) - timedelta(days=LIVE_EXTRACT_DAYS)
+    with get_sync_sessionmaker()() as session:
+        r = extract_pending(
+            session, client, s.extraction_model, limit=LIVE_EXTRACT_LIMIT, since=since
+        )
+        return {
+            "clusters": r.clusters,
+            "events": r.events,
+            "failed": r.failed,
+            "cost_usd": r.cost_usd,
+        }
+
+
+def submit_extraction_batch() -> dict[str, Any]:
+    """Send all pending clusters to the Message Batches API (half price)."""
+    import anthropic
+
+    from alphalens_core.news.extraction import submit_batch
+
+    s = get_settings()
+    client = anthropic.Anthropic(api_key=s.anthropic_api_key or None)
+    with get_sync_sessionmaker()() as session:
+        batch_id, n = submit_batch(session, client, s.extraction_model)
+        return {"batch_id": batch_id, "requests": n}
+
+
+def extraction_batch_ended(batch_id: str) -> bool:
+    import anthropic
+
+    from alphalens_core.news.extraction import batch_ended
+
+    if not batch_id:  # nothing was submitted
+        return True
+    client = anthropic.Anthropic(api_key=get_settings().anthropic_api_key or None)
+    return batch_ended(client, batch_id)
+
+
+def ingest_extraction_batch(batch_id: str) -> dict[str, Any]:
+    import anthropic
+
+    from alphalens_core.news.extraction import ingest_batch
+
+    if not batch_id:
+        return {"clusters": 0, "events": 0, "failed": 0, "cost_usd": 0.0}
+    s = get_settings()
+    client = anthropic.Anthropic(api_key=s.anthropic_api_key or None)
+    with get_sync_sessionmaker()() as session:
+        r = ingest_batch(session, client, batch_id)
+        return {
+            "clusters": r.clusters,
+            "events": r.events,
+            "failed": r.failed,
+            "cost_usd": r.cost_usd,
+        }
+
+
+# ---------- prices (prices_eod) ----------
+
+LIVE_PRICE_DAYS = 10  # re-fetch recent days: late corrections and new adjustments
+
+
+def load_price_symbols() -> list[str]:
+    from alphalens_core.ingest.prices import BENCHMARK
+
+    return [*load_universe(), BENCHMARK]
+
+
+def refresh_prices(symbol: str) -> dict[str, Any]:
+    from datetime import UTC, datetime, timedelta
+
+    from alphalens_core.ingest.prices import ingest_prices
+    from alphalens_core.prices.tiingo import TiingoClient
+
+    end = datetime.now(UTC).date()
+    start = end - timedelta(days=LIVE_PRICE_DAYS)
+    s = get_settings()
+    with TiingoClient(s.tiingo_api_key) as tiingo, get_sync_sessionmaker()() as session:
+        r = ingest_prices(session, tiingo, symbol, start, end)
+        return {"ticker": r.symbol, "bars": r.bars, "last": r.last.isoformat() if r.last else None}
+
+
+def check_prices(expected: list[str], results: list[dict[str, Any] | None]) -> dict[str, Any]:
+    """Validation: every symbol fetched, and all end on the same latest trading day (a
+    symbol stuck on an older date means its feed is stale)."""
+    summary = summarize(expected, results)
+    last = {r["ticker"]: r["last"] for r in results if r}
+    latest = max((d for d in last.values() if d), default=None)
+    stale = sorted(t for t, d in last.items() if d != latest)
+    summary.update(latest=latest, stale=stale)
+    if stale:
+        raise PipelineError(f"prices not updated to {latest} for {stale}")
+    return summary
