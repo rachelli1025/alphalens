@@ -76,9 +76,11 @@ export default function AnswerView({ parts, selected, onSelect }: Props) {
     return out;
   }
 
-  // Block structure: "- " lines become list items, blank lines separate paragraphs.
+  // Block structure: "- " lines become list items, "|" lines a table, "#" lines headings,
+  // blank lines separate paragraphs.
   const blocks: ReactNode[] = [];
   let listItems: ReactNode[] = [];
+  let tableRows: string[][] = [];
   const flushList = () => {
     if (listItems.length) {
       blocks.push(
@@ -89,17 +91,68 @@ export default function AnswerView({ parts, selected, onSelect }: Props) {
       listItems = [];
     }
   };
+  const flushTable = () => {
+    if (!tableRows.length) return;
+    const [head, ...body] = tableRows;
+    const t = blocks.length;
+    blocks.push(
+      <div key={`table-${t}`} className="my-3 overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr>
+              {head.map((cell, c) => (
+                <th
+                  key={c}
+                  className="border-b border-neutral-300 px-2 py-1 text-left font-semibold dark:border-neutral-700"
+                >
+                  {renderInline(cell, `t${t}-h${c}`)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {body.map((row, r) => (
+              <tr key={r} className="border-b border-neutral-100 dark:border-neutral-800">
+                {row.map((cell, c) => (
+                  <td key={c} className="px-2 py-1 tabular-nums">
+                    {renderInline(cell, `t${t}-${r}-${c}`)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>,
+    );
+    tableRows = [];
+  };
 
   withMarkers(parts)
     .split("\n")
     .forEach((raw, i) => {
-      const line = raw.trimEnd();
+      const line = raw.trim();
+      if (line.startsWith("|")) {
+        flushList();
+        // "|---|:---:|" separates the header row from the body; it is not a row.
+        if (!/^\|[\s:|-]+\|?$/.test(line)) {
+          tableRows.push(line.replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
+        }
+        return;
+      }
+      flushTable();
       if (line.startsWith("- ")) {
         listItems.push(<li key={i}>{renderInline(line.slice(2), `li-${i}`)}</li>);
         return;
       }
       flushList();
-      if (line.trim()) {
+      const heading = line.match(/^#{1,4}\s+(.*)$/);
+      if (heading) {
+        blocks.push(
+          <h3 key={i} className="mt-4 mb-1 font-semibold">
+            {renderInline(heading[1], `h-${i}`)}
+          </h3>,
+        );
+      } else if (line) {
         blocks.push(
           <p key={i} className="my-2">
             {renderInline(line, `p-${i}`)}
@@ -108,6 +161,7 @@ export default function AnswerView({ parts, selected, onSelect }: Props) {
       }
     });
   flushList();
+  flushTable();
 
   return <div className="leading-relaxed">{blocks}</div>;
 }
