@@ -1,5 +1,5 @@
-"""Tables: companies, filings, sections, chunks, financial facts, conversations and
-messages. See docs/DESIGN.md §10."""
+"""Tables: companies, filings, sections, chunks, financial facts, conversations,
+messages, news articles and event clusters. See docs/DESIGN.md §10."""
 
 import uuid
 from datetime import date, datetime
@@ -22,7 +22,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from alphalens_core.db.base import Base, TimestampMixin
@@ -203,4 +203,52 @@ class Message(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("role IN ('user', 'assistant')", name="role"),
         Index("ix_messages_conversation_id", "conversation_id", "id"),
+    )
+
+
+class EventCluster(TimestampMixin, Base):
+    """Articles that report the same story (DESIGN.md §7.3). Filled in by clustering."""
+
+    __tablename__ = "event_clusters"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    canonical_article_id: Mapped[int | None] = mapped_column(BigInteger)  # earliest article
+    article_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
+class NewsArticle(TimestampMixin, Base):
+    """One news article from a provider, stored once per normalised URL.
+
+    `tickers` (not in the original §10 sketch) lists the companies the provider links the
+    article to. The same article comes back for each company it mentions; the URL hash
+    keeps one row and the tickers are merged. Clustering compares articles per ticker.
+    """
+
+    __tablename__ = "news_articles"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)  # finnhub
+    provider_id: Mapped[str | None] = mapped_column(String(64))
+    source: Mapped[str] = mapped_column(String(128), nullable=False)  # publisher
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    url_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)  # sha256
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text)
+    body: Mapped[str | None] = mapped_column(Text)  # providers on the free tier give none
+    category: Mapped[str | None] = mapped_column(String(64))
+    tickers: Mapped[list[str]] = mapped_column(ARRAY(String(16)), nullable=False)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM))
+    cluster_id: Mapped[int | None] = mapped_column(
+        ForeignKey("event_clusters.id", ondelete="SET NULL")
+    )
+
+    __table_args__ = (
+        Index("ix_news_articles_tickers", "tickers", postgresql_using="gin"),
+        Index("ix_news_articles_published_at", "published_at"),
+        Index("ix_news_articles_cluster_id", "cluster_id"),
     )
