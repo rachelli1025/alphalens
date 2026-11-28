@@ -15,6 +15,7 @@ def test_expected_tables_registered() -> None:
         "messages",
         "news_articles",
         "event_clusters",
+        "news_events",
     } <= set(Base.metadata.tables)
 
 

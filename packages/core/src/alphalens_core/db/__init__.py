@@ -9,6 +9,7 @@ from alphalens_core.db.models import (
     FinancialFact,
     Message,
     NewsArticle,
+    NewsEvent,
 )
 
 __all__ = [
@@ -22,4 +23,5 @@ __all__ = [
     "FilingSection",
     "Message",
     "NewsArticle",
+    "NewsEvent",
 ]
