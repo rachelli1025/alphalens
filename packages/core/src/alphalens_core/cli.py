@@ -6,6 +6,7 @@ uv run alphalens ask "What are Apple's main supply chain risks?" --ticker AAPL
 uv run alphalens ingest-financials AAPL MSFT    # XBRL facts -> financial_facts / v_financials
 uv run alphalens ingest-news --days 7           # Finnhub news -> news_articles
 uv run alphalens cluster-news --dry-run --show-pairs 5   # embed, then preview clusters
+uv run alphalens extract-news --limit 20 --show # LLM events for the newest clusters
 uv run alphalens eval-retrieval                 # Recall@8 / MRR for hybrid, vector, keyword
 uv run alphalens eval-retrieval --check-labels  # verify golden-set phrases exist (no API calls)
 uv run alphalens agent "Rank all companies by fiscal 2025 operating margin"
@@ -133,6 +134,42 @@ def _cluster_news(args: argparse.Namespace) -> int:
                 for a in rng.sample(band, min(args.show_pairs, len(band))):
                     print(f"  {a.nearest_similarity:.3f}  {titles[a.article_id][:90]}")
                     print(f"         {titles[a.nearest_id][:90]}")  # type: ignore[index]
+    return 0
+
+
+def _extract_news(args: argparse.Namespace) -> int:
+    from alphalens_core.news.extraction import ClusterInput, Extraction, extract_pending
+
+    settings = get_settings()
+    client = anthropic.Anthropic(api_key=settings.anthropic_api_key or None)
+    model = args.model or settings.extraction_model
+
+    def show(cluster: ClusterInput, ex: Extraction) -> None:
+        if not args.show:
+            return
+        new = "new" if ex.is_new_information else "not new"
+        print(
+            f"\n[{ex.event_type} · {new} · {ex.magnitude} · conf {ex.confidence:.2f}] "
+            f"{cluster.title[:100]}"
+        )
+        for c in ex.companies:
+            print(f"    {c.ticker:<6} relevance {c.relevance:.2f}  sentiment {c.sentiment:+.2f}")
+        print(f"    why: {ex.rationale[:160]}")
+
+    with get_sync_sessionmaker()() as session:
+        run = extract_pending(
+            session,
+            client,
+            model,
+            limit=args.limit,
+            workers=args.workers,
+            random_order=args.random,
+            on_result=show,
+        )
+    print(
+        f"\nExtracted {run.clusters} clusters -> {run.events} company events "
+        f"({run.failed} failed, will retry) · {model} · ${run.cost_usd:.4f}"
+    )
     return 0
 
 
@@ -471,6 +508,14 @@ def main(argv: list[str] | None = None) -> int:
         help="print N sample nearest pairs per similarity band",
     )
     cn.set_defaults(func=_cluster_news)
+
+    ex = sub.add_parser("extract-news", help="LLM extraction of events from news clusters")
+    ex.add_argument("--limit", type=int, help="only the N newest pending clusters")
+    ex.add_argument("--workers", type=int, default=8, help="parallel model calls")
+    ex.add_argument("--model", help="default EXTRACTION_MODEL")
+    ex.add_argument("--show", action="store_true", help="print each extraction")
+    ex.add_argument("--random", action="store_true", help="random pending clusters (spot check)")
+    ex.set_defaults(func=_extract_news)
 
     fin = sub.add_parser("ingest-financials", help="load XBRL financial facts for tickers")
     fin.add_argument("tickers", nargs="+")

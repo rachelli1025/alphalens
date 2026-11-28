@@ -1,5 +1,5 @@
 """Tables: companies, filings, sections, chunks, financial facts, conversations,
-messages, news articles and event clusters. See docs/DESIGN.md §10."""
+messages, news articles, event clusters and news events. See docs/DESIGN.md §10."""
 
 import uuid
 from datetime import date, datetime
@@ -215,6 +215,10 @@ class EventCluster(TimestampMixin, Base):
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     canonical_article_id: Mapped[int | None] = mapped_column(BigInteger)  # earliest article
     article_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    # Set once the cluster went through LLM extraction, even if it produced no events
+    # (no tracked company involved), so it is not sent again.
+    extracted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    prompt_version: Mapped[str | None] = mapped_column(String(16))
 
 
 class NewsArticle(TimestampMixin, Base):
@@ -251,4 +255,39 @@ class NewsArticle(TimestampMixin, Base):
         Index("ix_news_articles_tickers", "tickers", postgresql_using="gin"),
         Index("ix_news_articles_published_at", "published_at"),
         Index("ix_news_articles_cluster_id", "cluster_id"),
+    )
+
+
+class NewsEvent(TimestampMixin, Base):
+    """What one story means for one company (DESIGN.md §7.3), from LLM extraction.
+
+    One row per (cluster, company). Sentiment and relevance are per company (the
+    §7.3 sketch had one sentiment per event): one story can be good for one company
+    and bad for another.
+    """
+
+    __tablename__ = "news_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    cluster_id: Mapped[int] = mapped_column(
+        ForeignKey("event_clusters.id", ondelete="CASCADE"), nullable=False
+    )
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    sentiment: Mapped[float] = mapped_column(Numeric(4, 3), nullable=False)  # -1 .. 1
+    relevance: Mapped[float] = mapped_column(Numeric(4, 3), nullable=False)  # 0 .. 1
+    confidence: Mapped[float] = mapped_column(Numeric(4, 3), nullable=False)  # 0 .. 1
+    magnitude: Mapped[str] = mapped_column(String(8), nullable=False)  # low | medium | high
+    is_new_information: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(String(64), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # First trading session that could react: after the 16:00 ET close -> next weekday.
+    effective_trade_date: Mapped[date] = mapped_column(Date, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("cluster_id", "company_id", name="uq_news_events_cluster_company"),
+        Index("ix_news_events_company_date", "company_id", "effective_trade_date"),
     )
