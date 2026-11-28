@@ -65,3 +65,85 @@ export async function askQuestion(
   }
   return res.json();
 }
+
+// ---------- research agent (apps/api/app/routers/agent.py) ----------
+
+export type ToolCall = {
+  name: string;
+  input: Record<string, unknown>;
+  summary: string;
+  is_error: boolean;
+  sql: string | null;
+};
+
+export type AgentDone = {
+  answer: string;
+  parts: AnswerPart[];
+  sources: Source[];
+  tool_calls: ToolCall[];
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cost_usd: number | null;
+  hit_tool_limit: boolean;
+};
+
+export type AgentEvent =
+  | { event: "tool_start"; data: { id: string; name: string; input: Record<string, unknown> } }
+  | { event: "tool_end"; data: { id: string } & Omit<ToolCall, "input"> }
+  | { event: "text"; data: { text: string } }
+  | { event: "done"; data: AgentDone }
+  | { event: "error"; data: { message: string } };
+
+/** One SSE message ("event: x\ndata: {...}") to an AgentEvent. */
+function parseMessage(raw: string): AgentEvent | null {
+  let event = "";
+  const data: string[] = [];
+  for (const line of raw.split("\n")) {
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+  }
+  if (!event || !data.length) return null;
+  return { event, data: JSON.parse(data.join("\n")) } as AgentEvent;
+}
+
+/**
+ * POST /api/agent and call onEvent for each Server-Sent Event as it arrives.
+ * EventSource cannot send a POST body or headers, so this reads the stream directly.
+ */
+export async function streamAgent(
+  question: string,
+  accessKey: string,
+  onEvent: (e: AgentEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (accessKey) headers["X-Access-Key"] = accessKey;
+  const res = await fetch(`${API_URL}/api/agent`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ question }),
+    signal,
+  });
+  if (res.status === 401) {
+    throw new UnauthorizedError("Access key missing or wrong. Enter the access key to ask questions.");
+  }
+  if (!res.ok || !res.body) throw new Error(`${res.status}: ${res.statusText}`);
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    // A network chunk can end mid-message: keep the incomplete tail for the next read.
+    buffer += value;
+    const messages = buffer.split("\n\n");
+    buffer = messages.pop() ?? "";
+    for (const m of messages) {
+      const parsed = parseMessage(m);
+      if (parsed) onEvent(parsed);
+    }
+  }
+}
