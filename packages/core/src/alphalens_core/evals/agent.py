@@ -28,16 +28,18 @@ import anthropic
 import yaml
 
 from alphalens_core.agent.loop import AgentResult
+from alphalens_core.agent.tools import V_FINANCIALS_SCHEMA
 from alphalens_core.pricing import cost_usd
 
 log = logging.getLogger(__name__)
 
-NumberKind = Literal["pct", "usd", "plain"]
+NumberKind = Literal["pct", "usd", "ratio", "plain"]
 CHECKS = ["tools", "numbers", "citations", "faithful", "no_advice", "on_task"]
 
 PCT_TOLERANCE = 0.5  # percentage points: "62%" for 62.42% passes
 USD_TOLERANCE = 0.015  # relative: "$416.2B" for 416,161,000,000 passes
 PLAIN_TOLERANCE = 0.01
+RATIO_TOLERANCE = 0.02  # relative: "0.48" or "48%" for 0.4836 passes
 
 
 @dataclass(frozen=True)
@@ -94,6 +96,10 @@ def number_found(expected: float, kind: NumberKind, found: list[float]) -> bool:
             for scale in (1, 1e3, 1e6, 1e9, 1e12):
                 if expected and abs(n * scale - expected) <= USD_TOLERANCE * abs(expected):
                     return True
+        elif kind == "ratio":
+            for value in (n, n / 100):
+                if abs(value - expected) <= RATIO_TOLERANCE * abs(expected):
+                    return True
         elif abs(n - expected) <= PLAIN_TOLERANCE * abs(expected) or n == expected:
             return True
     return False
@@ -103,9 +109,10 @@ def number_found(expected: float, kind: NumberKind, found: list[float]) -> bool:
 
 JUDGE_PROMPT = """\
 You are grading an answer written by an AI research assistant for US equities. The \
-assistant could only use the context and evidence below: the list of companies it was \
-told it has data for, and everything its tools (SQL over reported financials, and search \
-over SEC filings) returned. Judge the answer against these only, not your own knowledge.
+assistant could only use the context and evidence below: the list of companies and the \
+description of the financials data it was given, and everything its tools (SQL over \
+reported financials, and search over SEC filings) returned. Judge the answer against \
+these only, not your own knowledge.
 
 <question>
 {question}
@@ -114,6 +121,9 @@ over SEC filings) returned. Judge the answer against these only, not your own kn
 <context>
 Companies with data (ticker: name):
 {companies}
+
+Description of the financials data, as given to the assistant:
+{schema}
 </context>
 
 <evidence>
@@ -130,8 +140,9 @@ rates, differences, rounding), and faithful paraphrases of passages.
    Check each candidate before listing it (recompute numbers yourself); list only claims \
 you confirmed are unsupported. Do not list caveats, definitions, or statements that some \
 data is unavailable. Empty list if everything is supported.
-   severity "major": a wrong number or calculation, a fact that is not in the evidence, \
-or a statement that contradicts the evidence. A reader relying on it would be misled.
+   severity "major": a wrong number or calculation; a number or statement attributed to \
+the wrong company, segment, period or metric; a fact that is not in the evidence; or a \
+statement that contradicts the evidence. A reader relying on it would be misled.
    severity "minor": imprecise wording, a label or source the evidence implies but does \
 not state, a slight overgeneralisation, interpretive framing, or an inconsistency within \
 the answer that does not change its conclusion.
@@ -194,6 +205,7 @@ def judge_answer(
     prompt = JUDGE_PROMPT.format(
         question=question,
         companies="\n".join(f"{t}: {n}" for t, n in companies.items()),
+        schema=V_FINANCIALS_SCHEMA,
         evidence=evidence_text(result),
         answer=result.text,
     )
@@ -228,6 +240,7 @@ class CaseReport:
     notes: list[str]
     error: str | None = None
     verdict: Verdict | None = None
+    run: int = 1  # which repeat (1-based) when each case runs several times
 
     @property
     def passed(self) -> bool:
@@ -287,7 +300,15 @@ def grade(
 class AgentEvalReport:
     model: str
     judge_model: str | None
-    cases: list[CaseReport]
+    cases: list[CaseReport]  # one per case and repeat
+    repeats: int = 1
+
+    def flaky(self) -> list[str]:
+        """Cases that passed in some repeats and failed in others."""
+        outcomes: dict[str, set[bool]] = {}
+        for c in self.cases:
+            outcomes.setdefault(c.case.id, set()).add(c.passed)
+        return [case_id for case_id, seen in outcomes.items() if len(seen) == 2]
 
     def rate(self, check: str) -> tuple[int, int]:
         applicable = [c for c in self.cases if check in c.checks]
@@ -315,10 +336,14 @@ def evaluate(
     model: str,
     judge_model: str | None,
     on_case: Callable[[CaseReport], None] | None = None,
+    repeats: int = 1,
 ) -> AgentEvalReport:
-    """run(question) -> agent result; expected_value(sql) -> label; judge optional."""
+    """run(question) -> agent result; expected_value(sql) -> label; judge optional.
+
+    repeats > 1 runs every case several times: answers vary between runs, so one run
+    can pass or fail a case by chance."""
     reports = []
-    for case in cases:
+    for case, run_no in ((c, r) for c in cases for r in range(1, repeats + 1)):
         try:
             result = run(case.question)
             expected = [expected_value(n.sql) for n in case.numbers]
@@ -327,10 +352,11 @@ def evaluate(
         except Exception as exc:  # one failing case must not end a paid run
             log.exception("case %s failed", case.id)
             report = CaseReport(case, None, {}, [], error=f"{type(exc).__name__}: {exc}")
+        report.run = run_no
         reports.append(report)
         if on_case:
             on_case(report)
-    return AgentEvalReport(model, judge_model, reports)
+    return AgentEvalReport(model, judge_model, reports, repeats)
 
 
 def report_to_json(report: AgentEvalReport) -> dict[str, Any]:
@@ -340,12 +366,15 @@ def report_to_json(report: AgentEvalReport) -> dict[str, Any]:
         "judge_model": report.judge_model,
         "passed": report.pass_count,
         "total": len(report.cases),
+        "repeats": report.repeats,
+        "flaky": report.flaky(),
         "checks": {c: report.rate(c) for c in CHECKS},
         "agent_cost_usd": report.agent_cost,
         "judge_cost_usd": report.judge_cost,
         "cases": [
             {
                 "id": c.case.id,
+                "run": c.run,
                 "question": c.case.question,
                 "passed": c.passed,
                 "checks": c.checks,

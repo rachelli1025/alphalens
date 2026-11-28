@@ -41,6 +41,9 @@ Judge v1: one flat list of unsupported claims; any claim fails the case.
 Judge v2: sees the company list from the system prompt, thinks before answering, and
 grades claims major (wrong number, fact not in evidence, contradiction) or minor
 (wording, inferred label, interpretation). Only major claims fail a case.
+Judge v3: as v2, plus wrong attribution (company, segment, period, metric) counts as
+major, and the judge also sees the v_financials description the agent was given
+(fiscal year ends, units). Set v2 adds 11 `hard` cases (34 in total).
 
 | Date | Agent | Judge | Passed | numbers | faithful | Agent cost (23 cases) |
 |---|---|---|---|---|---|---|
@@ -61,3 +64,21 @@ Takeaways:
   Next: harder cases, wrong attribution counted as major, and repeated runs.
 - Haiku costs about 1/14 of Sonnet per question ($0.0014 vs $0.019). It stays the agent
   model until a harder eval shows a gap worth paying for.
+
+### Hard cases (set v2, `--tag hard --repeat 2`, judge v3)
+
+| Date | Agent | Passed | numbers | faithful | citations | Agent cost (22 runs) |
+|---|---|---|---|---|---|---|
+| 2026-11-28 | Haiku 5.5 | 21/22 | 22/22 | 22/22 | 3/4 | $0.025 |
+| 2026-11-28 | Sonnet 5.5 | 22/22 | 22/22 | 22/22 | 4/4 | $0.364 |
+
+Takeaways:
+- Multi-step SQL (Q4 = FY minus Q1-Q3, free cash flow, latest complete fiscal year,
+  filtering by fiscal year end) is solved by both models in every run.
+- Haiku's one failure: an answer that used filing passages without citing them (also
+  seen once in the first smoke run). A single earlier run also had a major error: a
+  correct Q4 figure followed by an extra comparison that used Q3 as last year's Q4. It
+  did not recur in these runs, so it is occasional, not systematic.
+- Sonnet costs about 15x more for no measurable gain on numbers or faithfulness here.
+  Decision: keep Haiku as AGENT_MODEL; address missing citations in the system prompt
+  and re-run this table to check it.
