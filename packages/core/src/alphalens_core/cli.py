@@ -7,6 +7,7 @@ uv run alphalens ingest-financials AAPL MSFT    # XBRL facts -> financial_facts 
 uv run alphalens ingest-news --days 7           # Finnhub news -> news_articles
 uv run alphalens cluster-news --dry-run --show-pairs 5   # embed, then preview clusters
 uv run alphalens extract-news --limit 20 --show # LLM events for the newest clusters
+uv run alphalens ingest-prices                  # Tiingo daily bars for the universe + SPY
 uv run alphalens eval-retrieval                 # Recall@8 / MRR for hybrid, vector, keyword
 uv run alphalens eval-retrieval --check-labels  # verify golden-set phrases exist (no API calls)
 uv run alphalens agent "Rank all companies by fiscal 2025 operating margin"
@@ -170,6 +171,24 @@ def _extract_news(args: argparse.Namespace) -> int:
         f"\nExtracted {run.clusters} clusters -> {run.events} company events "
         f"({run.failed} failed, will retry) · {model} · ${run.cost_usd:.4f}"
     )
+    return 0
+
+
+def _ingest_prices(args: argparse.Namespace) -> int:
+    import datetime as dt
+
+    from alphalens_core.ingest.prices import BENCHMARK, ingest_prices
+    from alphalens_core.pipelines import universe_tickers
+    from alphalens_core.prices.tiingo import TiingoClient
+
+    settings = get_settings()
+    start = dt.date.fromisoformat(args.start)
+    end = dt.datetime.now(dt.UTC).date()
+    with TiingoClient(settings.tiingo_api_key) as tiingo, get_sync_sessionmaker()() as session:
+        symbols = [t.upper() for t in args.symbols] or [*universe_tickers(session), BENCHMARK]
+        for symbol in symbols:
+            r = ingest_prices(session, tiingo, symbol, start, end)
+            print(f"{r.symbol:<6} {r.bars:>5} days  {r.first} .. {r.last}")
     return 0
 
 
@@ -516,6 +535,11 @@ def main(argv: list[str] | None = None) -> int:
     ex.add_argument("--show", action="store_true", help="print each extraction")
     ex.add_argument("--random", action="store_true", help="random pending clusters (spot check)")
     ex.set_defaults(func=_extract_news)
+
+    pr = sub.add_parser("ingest-prices", help="daily prices from Tiingo (universe + SPY)")
+    pr.add_argument("symbols", nargs="*", help="default: every company in the universe and SPY")
+    pr.add_argument("--start", default="2023-01-01", help="first date (default 2023-01-01)")
+    pr.set_defaults(func=_ingest_prices)
 
     fin = sub.add_parser("ingest-financials", help="load XBRL financial facts for tickers")
     fin.add_argument("tickers", nargs="+")

@@ -10,6 +10,7 @@ from alphalens_core.db.models import (
     Message,
     NewsArticle,
     NewsEvent,
+    PriceDaily,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "Message",
     "NewsArticle",
     "NewsEvent",
+    "PriceDaily",
 ]

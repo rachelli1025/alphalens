@@ -382,13 +382,15 @@ financial_facts(id, company_id, concept, source_tag, value, unit, period_start, 
 VIEW v_financials  -- one row per company and fiscal period (FY, Q1-Q3); latest filed value wins
 
 -- prices
-prices_daily(company_id, date, open, high, low, close, adj_close, volume,
-             PRIMARY KEY (company_id, date))
+prices_daily(symbol, date, open, high, low, close, adj_close, volume,
+             div_cash, split_factor, PRIMARY KEY (symbol, date))
+             -- keyed by symbol so the SPY benchmark fits; join companies on ticker
 
 -- news and signals
 news_articles(id, source, url, url_hash UNIQUE, title, summary, body,
               published_at, fetched_at, embedding vector(1024), cluster_id)
 event_clusters(id, first_seen_at, canonical_article_id, article_count)
+-- one row per (cluster, company): sentiment and relevance are per company
 news_events(id, cluster_id, company_id, event_type, sentiment, confidence,
             magnitude, is_new_information, relevance, summary, rationale,
             model, prompt_version, extracted_at, effective_trade_date)
