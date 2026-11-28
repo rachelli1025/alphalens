@@ -3,10 +3,12 @@ from alphalens_core.db.models import (
     Chunk,
     Company,
     Conversation,
+    EventCluster,
     Filing,
     FilingSection,
     FinancialFact,
     Message,
+    NewsArticle,
 )
 
 __all__ = [
@@ -14,8 +16,10 @@ __all__ = [
     "Chunk",
     "Company",
     "Conversation",
+    "EventCluster",
     "FinancialFact",
     "Filing",
     "FilingSection",
     "Message",
+    "NewsArticle",
 ]

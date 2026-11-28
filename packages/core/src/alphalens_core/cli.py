@@ -4,6 +4,7 @@ uv run alphalens ingest AAPL            # latest 10-K
 uv run alphalens ingest AAPL --force    # rebuild sections and chunks
 uv run alphalens ask "What are Apple's main supply chain risks?" --ticker AAPL
 uv run alphalens ingest-financials AAPL MSFT    # XBRL facts -> financial_facts / v_financials
+uv run alphalens ingest-news --days 7           # Finnhub news -> news_articles
 uv run alphalens eval-retrieval                 # Recall@8 / MRR for hybrid, vector, keyword
 uv run alphalens eval-retrieval --check-labels  # verify golden-set phrases exist (no API calls)
 uv run alphalens agent "Rank all companies by fiscal 2025 operating margin"
@@ -58,6 +59,27 @@ def _ingest_financials(args: argparse.Namespace) -> int:
         for ticker in args.tickers:
             r = ingest_financials(session, edgar, ticker)
             print(f"{r.ticker}: {r.facts} facts ({r.labelled} with fiscal year/period)")
+    return 0
+
+
+def _ingest_news(args: argparse.Namespace) -> int:
+    import datetime as dt
+
+    from alphalens_core.ingest.news import ingest_news
+    from alphalens_core.news.finnhub import FinnhubClient
+    from alphalens_core.pipelines import universe_tickers
+
+    settings = get_settings()
+    end = dt.datetime.now(dt.UTC).date()
+    start = end - dt.timedelta(days=args.days - 1)
+    with FinnhubClient(settings.finnhub_api_key) as finnhub, get_sync_sessionmaker()() as session:
+        tickers = [t.upper() for t in args.tickers] or universe_tickers(session)
+        total = 0
+        for ticker in tickers:
+            r = ingest_news(session, finnhub, ticker, start, end)
+            total += r.inserted
+            print(f"{r.ticker:<6} {r.fetched:>5} fetched  {r.inserted:>5} new")
+    print(f"\n{total} new articles, {start} to {end}")
     return 0
 
 
@@ -379,6 +401,11 @@ def main(argv: list[str] | None = None) -> int:
     ag.add_argument("--model", help="override AGENT_MODEL")
     ag.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
     ag.set_defaults(func=_agent)
+
+    news = sub.add_parser("ingest-news", help="fetch company news from Finnhub")
+    news.add_argument("tickers", nargs="*", help="default: every company in the universe")
+    news.add_argument("--days", type=int, default=7, help="how many days back (default 7)")
+    news.set_defaults(func=_ingest_news)
 
     fin = sub.add_parser("ingest-financials", help="load XBRL financial facts for tickers")
     fin.add_argument("tickers", nargs="+")

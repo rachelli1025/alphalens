@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     voyage_api_key: str = ""
     sec_user_agent: str = ""
+    finnhub_api_key: str = ""  # company news (W4)
+    tiingo_api_key: str = ""  # daily prices (W4)
 
     # API access control (see apps/api/app/routers/ask.py). Empty = no key required,
     # which is only acceptable locally: deployed instances must set ACCESS_KEY.
