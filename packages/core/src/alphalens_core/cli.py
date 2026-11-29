@@ -12,6 +12,8 @@ uv run alphalens eval-retrieval                 # Recall@8 / MRR for hybrid, vec
 uv run alphalens eval-retrieval --check-labels  # verify golden-set phrases exist (no API calls)
 uv run alphalens agent "Rank all companies by fiscal 2025 operating margin"
 uv run alphalens eval-agent                     # agent eval with an LLM judge (costs ~$1)
+uv run alphalens eval-extraction --build        # sample clusters, pre-fill labels to review
+uv run alphalens eval-extraction                # score the extractor on reviewed labels
 """
 
 import argparse
@@ -335,6 +337,92 @@ def _check_labels(cases: list, session) -> int:  # type: ignore[type-arg, no-unt
     return 1 if bad else 0
 
 
+DEFAULT_EXTRACTION_DATASET = REPO_ROOT / "evals" / "datasets" / "extraction.yaml"
+
+
+def _eval_extraction(args: argparse.Namespace) -> int:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from sqlalchemy import select
+
+    from alphalens_core.db.models import Company
+    from alphalens_core.evals.extraction import (
+        case_to_yaml,
+        evaluate,
+        load_cases,
+        per_class,
+        sample_cluster_ids,
+        write_dataset,
+    )
+    from alphalens_core.news.extraction import extract_cluster, pending_clusters
+
+    settings = get_settings()
+    client = anthropic.Anthropic(api_key=settings.anthropic_api_key or None)
+    path = Path(args.dataset)
+    with get_sync_sessionmaker()() as session:
+        companies = dict(session.execute(select(Company.ticker, Company.name)).tuples().all())
+
+        if args.build:
+            if path.exists() and any(c.reviewed for c in load_cases(path)) and not args.force:
+                print(f"{path} has reviewed cases; pass --force to overwrite them")
+                return 1
+            ids = sample_cluster_ids(session, per_type=args.per_type)
+            inputs = pending_clusters(session, cluster_ids=ids, include_extracted=True)
+            inputs.sort(key=lambda c: c.cluster_id)
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                suggestions = list(
+                    pool.map(
+                        lambda c: extract_cluster(client, args.label_model, c, companies), inputs
+                    )
+                )
+            cost = sum(s.cost_usd or 0 for s in suggestions)
+            write_dataset(
+                path,
+                [
+                    case_to_yaml(c, s, args.label_model)
+                    for c, s in zip(inputs, suggestions, strict=True)
+                ],
+                args.label_model,
+            )
+            print(
+                f"Wrote {len(inputs)} cases to {path} (labels by {args.label_model}, ${cost:.3f})"
+            )
+            print("Review each label, set reviewed: true, then run `alphalens eval-extraction`.")
+            return 0
+
+        cases = load_cases(path)
+        model = args.model or settings.extraction_model
+        n_reviewed = sum(c.reviewed for c in cases)
+        print(f"{n_reviewed}/{len(cases)} cases reviewed · extractor {model}\n")
+        if not n_reviewed:
+            return 1
+        report = evaluate(
+            session, cases, lambda c: extract_cluster(client, model, c, companies), model
+        )
+
+    print(
+        f"event_type   accuracy {report.event_type_accuracy:.2f}   "
+        f"macro-F1 {report.macro_f1:.2f}  (target >= 0.75)"
+    )
+    print(f"new info     accuracy {report.new_info_accuracy:.2f}")
+    print(
+        f"sentiment    sign agreement {report.sentiment_sign_agreement:.2f} "
+        f"over {len(report.sentiment_pairs)} labelled companies "
+        f"({report.missed_companies} left out)"
+    )
+    print("\nPer event type (precision / recall / F1, support):")
+    for cls, sc in per_class(report.event_type_pairs).items():
+        print(f"  {cls:<16} {sc.precision:.2f} / {sc.recall:.2f} / {sc.f1:.2f}   n={sc.support}")
+    if report.confusions():
+        print("\nMost common mistakes (label -> predicted):")
+        for (lab, pred), n in report.confusions():
+            print(f"  {lab} -> {pred}: {n}")
+    for f in report.failures:
+        print(f"  failed: {f}")
+    print(f"\n{report.cases} cases · ${report.cost_usd:.4f}")
+    return 0
+
+
 DEFAULT_AGENT_DATASET = REPO_ROOT / "evals" / "datasets" / "agent.yaml"
 
 
@@ -577,6 +665,15 @@ def main(argv: list[str] | None = None) -> int:
         help="search all companies instead of each case's tickers (no query understanding)",
     )
     ev.set_defaults(func=_eval_retrieval)
+
+    ee = sub.add_parser("eval-extraction", help="news extraction eval against reviewed labels")
+    ee.add_argument("--dataset", default=str(DEFAULT_EXTRACTION_DATASET))
+    ee.add_argument("--model", help="extractor to evaluate (default EXTRACTION_MODEL)")
+    ee.add_argument("--build", action="store_true", help="sample clusters and pre-fill labels")
+    ee.add_argument("--label-model", default="claude-sonnet-5-5", help="pre-labelling model")
+    ee.add_argument("--per-type", type=int, default=8, help="clusters per event type (--build)")
+    ee.add_argument("--force", action="store_true", help="overwrite reviewed labels (--build)")
+    ee.set_defaults(func=_eval_extraction)
 
     ea = sub.add_parser("eval-agent", help="agent eval: tools, numbers, citations, LLM judge")
     ea.add_argument("--dataset", default=str(DEFAULT_AGENT_DATASET))

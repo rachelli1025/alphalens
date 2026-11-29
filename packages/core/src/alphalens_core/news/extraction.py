@@ -247,16 +247,16 @@ def pending_clusters(
     random_order: bool = False,
     since: datetime | None = None,
     cluster_ids: list[int] | None = None,
+    include_extracted: bool = False,
 ) -> list[ClusterInput]:
     """Clusters not extracted yet (newest first, or random for spot checks), with their
-    first article and the other headlines. `since` keeps live runs to recent news so
-    they do not pick up clusters a backfill batch is about to extract."""
+        first article and the other headlines. `since` keeps live runs to recent news so
+        they do not pick up clusters a backfill batch is about to extract. Evals pass
+    `include_extracted=True` to re-run extraction on labelled clusters."""
     order = func.random() if random_order else EventCluster.first_seen_at.desc()
-    query = (
-        select(EventCluster.id, EventCluster.canonical_article_id)
-        .where(EventCluster.extracted_at.is_(None))
-        .order_by(order)
-    )
+    query = select(EventCluster.id, EventCluster.canonical_article_id).order_by(order)
+    if not include_extracted:
+        query = query.where(EventCluster.extracted_at.is_(None))
     if since is not None:
         query = query.where(EventCluster.first_seen_at >= since)
     if cluster_ids is not None:
