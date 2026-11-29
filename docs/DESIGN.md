@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Draft v1.1 |
-| **Last updated** | 2026-11-25 |
+| **Last updated** | 2026-11-29 |
 | **Scope** | MVP (v1) |
 | **Decision records** | [docs/adr/](adr/) |
 
@@ -326,6 +326,54 @@ Repeated questions are common (example prompts, popular tickers, retries), and o
 
 Semantic caching (embedding similarity between questions) is deferred: a near-match can return an answer to a subtly different question, and the retrieval eval should first show where it is safe.
 
+### 8.2 Graph RAG (company knowledge graph)
+Vector and BM25 retrieval answer questions about one passage. They miss questions whose answer is a set of relationships spread across filings: "which of our companies depend on TSMC?", "who does NVIDIA name as competitors, and which of them are in the universe?", "what links Microsoft and OpenAI?". These need entities and the edges between them. See [ADR-0006](adr/0006-graph-in-postgres.md).
+
+**Build (offline, per filing):**
+```
+10-K chunks from Items 1, 1A, 7 (business, risk factors, MD&A)
+ → LLM extraction (Haiku 5.5, structured output), one call per chunk:
+     entities  {name, type}
+     relations {source, relation, target, evidence quote}
+ → entity resolution at write time: tracked companies by ticker; others by normalized
+   name (case, punctuation, legal suffixes; products also drop the maker's brand and
+   words such as "platform") or by an alias the text gives ("..., or TSMC")
+ → upsert graph_entities, graph_edges (one edge row per chunk that states it)
+ → resolve-graph, after extraction: merge entities whose alias is another's name;
+   pairs of one type whose names contain each other or are near-equal go to the
+   model in batches ("USG" / "U.S. government": same; "California" / "Santa Clara,
+   California": different). Merged names become aliases of the survivor.
+```
+
+| Entity type | Examples |
+|---|---|
+| `company` | Taiwan Semiconductor, OpenAI, AMD |
+| `product` | iPhone, H100, Azure |
+| `regulator` | FTC, European Commission |
+| `geography` | China, Taiwan |
+
+| Relation | Meaning (source → target) |
+|---|---|
+| `supplier_of` | source supplies target |
+| `customer_of` | source buys from target. Stored reversed as `supplier_of`, so one edge answers both directions |
+| `competitor_of` | source names target as a competitor |
+| `partner_of` | alliance, joint venture, investment |
+| `produces` | company makes or sells a product |
+| `depends_on` | a material dependency that is not a plain supply contract (a platform, a license, a single region) |
+| `regulated_by` | subject to a regulator or a proceeding by it |
+| `operates_in` | material operations or revenue in a geography |
+
+Relations are checked before they are stored: the evidence quote must appear in the chunk, and the entity types must fit the relation (`produces` needs a product target). Relations come only from the filer's own text: a 10-K states its filer's view, so every edge keeps `chunk_id` and the quoted evidence. No edge exists without a source passage, which keeps the §1.1 citation goal. Symmetric relations (`competitor_of`, `partner_of`) are stored as stated and read in both directions.
+
+**Query (agent tool `search_graph`):**
+1. Resolve the entity names in the call to `graph_entities` (normalized name, then aliases, then trigram similarity).
+2. Expand up to 2 hops with a recursive CTE, filtered by relation types if given.
+3. Return edges grouped by relation, each with its evidence passage as a `search_result` block, so the answer cites the filing text that states the edge.
+
+**Not in v1:** community detection and community summaries (the Microsoft GraphRAG "global search"). At 11–100 companies, traversal plus the agent's own synthesis covers the questions above. Revisit if the graph-question eval shows global questions failing.
+
+**Cost:** Items 1, 1A and 7 of the current 11 10-Ks are about 690 chunks and 0.5M tokens, so one full build on Haiku 5.5 is about $0.30 (half that through the Batch API). A new filing re-extracts only its own chunks; `prompt_version` is stored so a prompt change can rebuild the graph.
+
 ---
 
 ## 9. Research agent
@@ -336,6 +384,7 @@ Semantic caching (embedding similarity between questions) is deferred: a near-ma
 | `search_filings(query, tickers?, form_types?, date_range?, sections?)` | Qualitative questions, through hybrid RAG |
 | `query_financials(sql)` | Quantitative questions, through guarded text-to-SQL. The agent writes the SQL itself from the view schema in the tool description (no second model call); guard errors go back to it as error results to fix |
 | `search_news_events(tickers, date_range, event_types?, min_abs_sentiment?)` | News and events |
+| `search_graph(entities, relations?, hops?)` | Relationships between companies, products, regulators and regions, with the filing passage that states each one (§8.2) |
 | `get_sentiment_series(ticker, date_range)` | Sentiment trend |
 | `get_price_series(ticker, date_range)` | Prices |
 | `get_signal_stats(ticker?, event_type?)` | Historical reaction to similar events |
@@ -394,6 +443,15 @@ event_clusters(id, first_seen_at, canonical_article_id, article_count)
 news_events(id, cluster_id, company_id, event_type, sentiment, confidence,
             magnitude, is_new_information, relevance, summary, rationale,
             model, prompt_version, extracted_at, effective_trade_date)
+-- knowledge graph (§8.2)
+graph_entities(id, name, normalized_name, type, company_id NULL, aliases TEXT[],
+               UNIQUE(type, normalized_name))
+graph_edges(id, source_id, target_id, relation, chunk_id, evidence, confidence,
+            model, prompt_version, extracted_at,
+            UNIQUE(source_id, target_id, relation, chunk_id))
+graph_extractions(chunk_id PRIMARY KEY, model, prompt_version, extracted_at)
+            -- which chunks were processed, including those with no relations
+
 sentiment_daily(company_id, trade_date, score, event_count,
                 PRIMARY KEY (company_id, trade_date))
 signal_results(id, run_id, signal_name, params jsonb, metric, value, computed_at)
@@ -473,6 +531,7 @@ No accounts yet, so `user_id` is NULL and everyone with the access key shares th
 | Answer | Same set, with reference answers | Faithfulness (LLM judge), citation precision |
 | Text-to-SQL | ~50 (question → expected result) | Execution accuracy |
 | Extraction | ~200 hand-labelled articles | `event_type` macro-F1; sentiment correlation with labels |
+| Graph | Sampled edges; relationship questions in the agent set (tag `graph`) | Edge precision (does the evidence state the edge, LLM judge); agent pass rate on `graph` cases with and without `search_graph` |
 | Signal | — | IC, t-stat, net Sharpe (reported, not gated) |
 
 - **CI gate**: a small eval subset runs on every PR. A retrieval Recall@8 drop of more than 5 points fails the build.
@@ -536,7 +595,7 @@ The approach is a walking skeleton first: one thin end-to-end slice, deployed in
 | W3 | Agent: tools, guarded text-to-SQL, SSE streaming, citations panel. |
 | W4 | News: `news_ingest`, `prices_eod`, `news_backfill`; extraction eval. |
 | W5 | Signals: `sentiment_signals`, arq on-demand backtests; Company and Signals pages. |
-| W6 | Auth, watchlist, feed, admin; `nightly_eval`; CI eval gate. |
+| W6 | LLM telemetry; **Graph RAG (§8.2), added 2026-11-29**; auth, watchlist, feed, admin; `nightly_eval`; CI eval gate. |
 | W7 | Hardening: observability, quotas, load test, Terraform (stage 2), README and demo. |
 
 ---
@@ -566,4 +625,5 @@ Defaults are in bold and will be used unless changed.
 | Free news coverage is thin | Weak signal | Use 8-K as the primary event source; report coverage alongside results |
 | Look-ahead bias | Inflated backtest | `effective_trade_date`; point-in-time tests in CI |
 | LLM cost overrun during backfill | Budget | Batch API; per-DAG token budget; `llm_calls` alerts |
+| Wrong or duplicated graph entities ("TSMC" vs "Taiwan Semiconductor") | Missed or false relationships | Normalization and aliases; edge evidence shown with every answer; edge-precision eval |
 | Prompt injection via news | Corrupted events | Data-only prompting; strict schema; extraction eval includes adversarial samples |
