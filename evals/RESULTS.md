@@ -82,3 +82,28 @@ Takeaways:
 - Sonnet costs about 15x more for no measurable gain on numbers or faithfulness here.
   Decision: keep Haiku as AGENT_MODEL; address missing citations in the system prompt
   and re-run this table to check it.
+
+# Extraction eval results
+
+Run with `uv run alphalens eval-extraction`. Golden set: `evals/datasets/extraction.yaml`,
+104 clusters sampled from 30 days of news, stratified by the production extractor's
+event type (up to 8 per type, 16 `other`). Labels were pre-filled by Sonnet 5.5 and
+reviewed by Claude Opus 5.5, which changed 33 of them: **silver labels, not a person's**.
+The extractor's own answers were never in the file. A person should spot-check a sample
+before these numbers are quoted as final.
+
+| Date | Extractor | event_type acc | macro-F1 | new info acc | sentiment sign | Cost |
+|---|---|---|---|---|---|---|
+| 2026-11-28 | Haiku 5.5, prompt v1 | 0.79 | **0.80** (target 0.75) | 0.77 | 0.79 (111 company labels) | $0.03 |
+
+Takeaways:
+- The §1.3 target is met, on small classes (4-9 cases each outside `other`): one case
+  moves a class F1 by up to 0.2.
+- `m_and_a` is over-predicted (precision 0.50): partnerships and supply deals have no
+  type of their own. Adding `partnership` is the obvious next change to the type list.
+- Commentary about earnings is labelled as the earnings event itself (`other` ->
+  `earnings_beat` / `earnings_miss`), and some executive and macro news falls back to
+  `other`. Both matter less for the signal, which keeps only `is_new_information`
+  events, than for the agent's event filter.
+- Stratifying by the extractor's predictions guarantees rare types are present but
+  favours cases it already recognises; recall on types it never predicts is not tested.

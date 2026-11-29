@@ -1,0 +1,1811 @@
+# Extraction eval golden set. Built by `alphalens eval-extraction --build`; labels were
+# pre-filled by claude-sonnet-5-5 (not the production extractor) and must be reviewed.
+#
+# For each case, check `label` against the article and fix it:
+#   event_type: earnings_beat | earnings_miss | guidance_raise | guidance_cut | m_and_a | lawsuit | regulatory | product_launch | exec_change | analyst_rating | macro | other
+#   is_new_information: true only for a new fact or event (not opinion, "is it a buy",
+#                       recaps, stock lists, or pieces that only describe a price move)
+#   sentiment: tracked companies the story is about -> -1 negative, 0 neutral/unclear,
+#              1 positive (effect on the stock). Remove companies that are not involved.
+# then set reviewed: true. Only reviewed cases are scored.
+#
+# 2026-11-28: all 104 cases reviewed by claude-opus-5-5 (model review, not a person:
+# silver labels). changed_in_review marks the 33 cases where it changed Sonnet's label.
+
+cases:
+- cluster_id: 9
+  published: 2026-10-29 21:03 ET
+  source: Yahoo
+  title: Do Walmart, Delta, Instacart charge you more than your neighbor? FTC probes
+  summary: Federal regulators are questioning 9 major companies about consumer pricing and what shoppers
+    are paid.
+  other_titles: []
+  label:
+    event_type: regulatory
+    is_new_information: true
+    sentiment:
+      WMT: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 73
+  published: 2026-10-30 02:05 ET
+  source: Yahoo
+  title: Amazon's After-Hours Drop Leaves It Below Wall Street's Lowest Price Target
+  summary: Amazon stock slid 7.3% after hours to $225.99, below the lowest analyst target, after missing
+    Q3 revenue and EPS estimates.
+  other_titles: []
+  label:
+    event_type: earnings_miss
+    is_new_information: true
+    sentiment:
+      AMZN: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 122
+  published: 2026-10-30 04:35 ET
+  source: Benzinga
+  title: Amazon’s Earnings Miss Almost Exactly Equals Its New Debt Bill
+  summary: AI borrowing costs helped drive Amazon&#39;s 7-cent EPS miss, as more than doubled debt clouds
+    the 2027 outlook.
+  other_titles: []
+  label:
+    event_type: earnings_miss
+    is_new_information: false
+    sentiment:
+      AMZN: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 244
+  published: 2026-10-30 08:22 ET
+  source: Yahoo
+  title: Chevron (NYSE:CVX) delivers strong Q3 2026 numbers
+  summary: Integrated energy company Chevron (NYSE:CVX) reported revenue ahead of Wall Street’s expectations
+    in Q3 2026, with revenue rising 36.3% year on year to $67.8 billion. Its non-GAAP profit of $5.28
+    per share was 8.5% above analysts’ consensus estimates.
+  other_titles: []
+  label:
+    event_type: earnings_beat
+    is_new_information: true
+    sentiment:
+      CVX: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 265
+  published: 2026-10-30 08:45 ET
+  source: Benzinga
+  title: '"Meta Settles With Social Media Addiction Plaintiff Ahead Of Trial; After This Development,
+    The Only Defendant Remaining In The Trial Is Snap Inc." - Bloomberg Law'
+  summary: https://news.bloomberglaw.com/litigation/meta-settles-with-social-media-addiction-plaintiff-ahead-of-trial?taid=6ae4c869f24b6b00016d1280&amp;utm_campaign=trueanthem&amp;utm_medium=social&amp;utm_source=twitter
+  other_titles: []
+  label:
+    event_type: lawsuit
+    is_new_information: true
+    sentiment:
+      META: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 296
+  published: 2026-10-30 09:14 ET
+  source: Yahoo
+  title: Does Wall Street think Amazon's $77 billion capex was worth it?
+  summary: Amazon (AMZN) stock continues to see red in Friday's pre-market trading after the tech giant
+    missed both third quarter revenue and earnings estimates. The tech stock The 8:30 Hosts Jake Conley
+    and Julie Hyman are joined by Barron's associate editor Al Root to discuss Amazon's massive $77 billion
+    in capex spending over this last quarter.
+  other_titles: []
+  label:
+    event_type: earnings_miss
+    is_new_information: false
+    sentiment:
+      AMZN: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 590
+  published: 2026-10-30 17:02 ET
+  source: Yahoo
+  title: Elon Musk vs. Tesla? His Midterm Money Could Work Against His Own Cars
+  summary: Electric vehicles could see increased demand going forward in the United States thanks to higher
+    gas prices and newer lower-cost models coming soon. EVs could also get back in the spotlight if Democrats
+    win next week’s midterm elections to win...
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      TSLA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 712
+  published: 2026-10-31 05:31 ET
+  source: Yahoo
+  title: Zeta Global and Commerce stocks trade down, what you need to know
+  summary: A number of stocks fell in the afternoon session after underwhelming earnings reports from
+    tech giants Amazon and Intel (after mediocre earnings reports from Alphabet and ServiceNow the previous
+    day) sparked widespread investor anxiety regarding aggressive artificial intelligence spending and
+    sustained cash burn.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment: {}
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 763
+  published: 2026-10-31 09:23 ET
+  source: Yahoo
+  title: JPMorgan Has Returned 159% in Three Years. After Its First Miss Since 2023, Take Profits or Buy
+    More?
+  summary: Key TakeawaysJPMorgan’s Q3 EPS of $5. 57 missed the roughly $5.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      JPM: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 848
+  published: 2026-10-31 17:31 ET
+  source: Yahoo
+  title: The 5 most interesting analyst questions from Alphabet’s Q3 earnings call
+  summary: Alphabet’s third quarter drew a sharp negative reaction from the market following a significant
+    shortfall in non-GAAP earnings per share, despite revenue meeting Wall Street’s expectations. Management
+    attributed the strong top-line growth to AI-driven momentum across Search, Cloud, and YouTube, noting
+    a surge in AI-related product usage and increased adoption of the Gemini 4 series of models. CEO Sundar
+    Pichai described the quarter as “strong,” emphasizing record growth in Google Cloud and a mar
+  other_titles: []
+  label:
+    event_type: earnings_miss
+    is_new_information: false
+    sentiment:
+      GOOGL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 1150
+  published: 2026-11-02 04:20 ET
+  source: Yahoo
+  title: Apple earnings, Binance hack, midterm elections - What’s moving markets
+  summary: Investing.com - U.S. stock futures pointed higher on Monday, suggesting a potential recovery
+    on Wall Street after technology stocks suffered steep losses in October amid growing concerns over
+    the scale of artificial intelligence spending.
+  other_titles: []
+  label:
+    event_type: macro
+    is_new_information: false
+    sentiment:
+      AAPL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 1282
+  published: 2026-11-02 08:00 ET
+  source: Benzinga
+  title: Mark Cuban Says Elon Musk Is Amazing and the ‘Best Entrepreneur of Our Lifetime,’ But He’s a
+    Salesman — ‘He’s Gotta Sell What He’s Got to Sell’
+  summary: Mark Cuban calls Elon Musk the best entrepreneur of their lifetime, but says his success comes
+    down to salesmanship, fundraising and selling big ideas.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      TSLA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 1481
+  published: 2026-11-02 12:25 ET
+  source: Yahoo
+  title: Apple Is the Top Performing Mag 7 Stock This Year
+  summary: Apple stock is outperforming its Magnificent 7 peers this year.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      AAPL: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 1510
+  published: 2026-11-02 13:02 ET
+  source: Yahoo
+  title: ETFs to Watch as Amazon Shares Slip Following Q3 Earnings Miss
+  summary: Amazon's Q3 earnings miss and rising free cash outflow weigh on shares, but strong AWS growth
+    makes these four ETFs worth watching for diversified exposure.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      AMZN: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 1613
+  published: 2026-11-02 15:41 ET
+  source: Yahoo
+  title: Attorney Mark Lanier Calls for Social Media Companies to Make Meaningful Changes in Wake of Meta,
+    Snap Settlements
+  summary: LOS ANGELES, November 02, 2026--While settlements have been reached with Meta Platforms Inc.
+    and Snap Inc. in advance of the second bellwether trial over alleged addictive behaviors and mental
+    health damages affecting young users of social media, lead trial attorney Mark Lanier says the companies
+    must do more.
+  other_titles: []
+  label:
+    event_type: lawsuit
+    is_new_information: false
+    sentiment:
+      META: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 1670
+  published: 2026-11-02 17:48 ET
+  source: Yahoo
+  title: Memory Headwinds Are 'Unprecedented'
+  summary: Memory headwinds aren't going away anytime soon, and Apple expects they will continue to impact
+    margins for the next several quarters.
+  other_titles: []
+  label:
+    event_type: guidance_cut
+    is_new_information: true
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 1689
+  published: 2026-11-02 18:25 ET
+  source: Benzinga
+  title: 'Jim Cramer Calls Out ''Pretty Thick'' Negativity on Apple, Palantir and Marvell: ''No Matter
+    What They Say, It Isn''t Enough'''
+  summary: CNBC’s Jim Cramer is not buying Monday’s selloff in Apple, Palantir and Marvell as the tech
+    slump stretches into a new week.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      AAPL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 1709
+  published: 2026-11-02 20:20 ET
+  source: Yahoo
+  title: Apple warns of sales slowdown as AI drives up prices
+  summary: Apple has warned of a sales slowdown as artificial intelligence (AI) drives up the cost of
+    its iPads and laptops in what it described as an “unprecedented” situation.
+  other_titles: []
+  label:
+    event_type: guidance_cut
+    is_new_information: true
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 1780
+  published: 2026-11-03 03:39 ET
+  source: Yahoo
+  title: European shares slide as Apple margin warning trigger global tech rout
+  summary: Investing.com - European shares dropped on Tuesday, succumbing to a worldwide sell-off across
+    technology bourses after Apple warned of margin compression from rising chip costs, while a $20 billion
+    capital raise by Oracle reignited investor anxiety over artificial intelligence funding and cash burn.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 1905
+  published: 2026-11-03 07:15 ET
+  source: Yahoo
+  title: Apple Stock Slides as Record September Quarter Meets Memory Squeeze
+  summary: The 45% to 46% gross margin guide landed below the Street's 46.3%
+  other_titles: []
+  label:
+    event_type: guidance_cut
+    is_new_information: true
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 2058
+  published: 2026-11-03 10:19 ET
+  source: Yahoo
+  title: Micron Wins as “Unprecedented” Memory Prices Challenge Apple
+  summary: Key TakeawaysApple lost about $140 billion of market value after hours on Nov. 2, after CEO
+    John Ternus called memory pricing “unprecedented” and Apple guided December-quarter gross margin to
+    45% to 46%.
+  other_titles: []
+  label:
+    event_type: guidance_cut
+    is_new_information: false
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 2110
+  published: 2026-11-03 11:55 ET
+  source: Yahoo
+  title: Apple's Narrowing Margins Overshadow Upbeat Holiday Forecast
+  summary: Apple Inc. delivered a mixed outlook to investors in its first quarterly report under Chief
+    Executive Officer John Ternus, with tightening profit margins overshadowing an upbeat sales forecast.
+    Dan Ives, Partner at Yorkville Ives & Co., discusses the AI buildout and recaps Apple and Palantir
+    earnings.
+  other_titles: []
+  label:
+    event_type: guidance_cut
+    is_new_information: false
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 2124
+  published: 2026-11-03 12:06 ET
+  source: Yahoo
+  title: Apple Stocks Slide 3.66% as Memory Costs Pressure Holiday Margins
+  summary: Holiday-quarter gross margin guidance of 45%--46% puts profitability in focus despite September
+    revenue rising 12% to $114.5 billion. -
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 2287
+  published: 2026-11-03 17:34 ET
+  source: Yahoo
+  title: AMD Forecast Exceeds Estimates as AI Chip Demand Soars
+  summary: Advanced Micro Devices Inc., a key challenger to Nvidia Corp. in artificial intelligence chips,
+    gave a revenue forecast that exceeded analysts' estimates, showing that demand for data center processors
+    remains strong. Fourth-quarter revenue will be $17 billion, plus or minus 3%, the chipmaker said in a
+    statement Tuesday. The outlook provided fresh evidence that AI spending is sustainable, soothing jittery
+    investors. We get reaction from Kunjan Sobhani, Senior Semiconductor Analyst for Bloomberg Intelligence.
+  other_titles: []
+  label:
+    event_type: guidance_raise
+    is_new_information: true
+    sentiment:
+      NVDA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 2318
+  published: 2026-11-03 20:05 ET
+  source: Yahoo
+  title: 'People Inc (PPLI) Q3 2026 Earnings Call Highlights: Digital Revenue Extends Growth Streak to
+    12 ...'
+  summary: People Inc (PPLI) posted 2% digital revenue growth and 49% licensing gains while cutting overhead
+    and workforce, even as web sessions fell 26% on Google AI overviews.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: true
+    sentiment:
+      GOOGL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 2408
+  published: 2026-11-04 04:30 ET
+  source: Yahoo
+  title: Google unveils $15 bn data centre investment in Malaysia
+  summary: Google announced plans on Wednesday to invest $15 billion in Malaysia over the next two years
+    to build data centres and other infrastructure as demand booms for artificial intelligence services.It
+    said the $15 billion investment will be made "over the next two years (2027 to 2028)", expanding on
+    a $2 billion investment announced in 2024.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: true
+    sentiment:
+      GOOGL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 2520
+  published: 2026-11-04 07:37 ET
+  source: Yahoo
+  title: Nvidia Took Back the World’s Biggest Company Title From Apple on Election Day
+  summary: Surging AI demand lifted one tech giant back to the top of the market cap rankings on Election
+    Day, while the same force quietly eroded the margins of its closest rival. The gap between first and
+    second place may not last long.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      NVDA: 1
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 2603
+  published: 2026-11-04 09:33 ET
+  source: Yahoo
+  title: Blue wave threatens to derail America’s AI boom
+  summary: The Democrats’ decisive victory in the US midterms threatens to slam the brakes on the AI boom.
+  other_titles: []
+  label:
+    event_type: macro
+    is_new_information: true
+    sentiment:
+      NVDA: -1
+      MSFT: -1
+      GOOGL: -1
+      META: -1
+      AMZN: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 2703
+  published: 2026-11-04 12:10 ET
+  source: Yahoo
+  title: Jobber Integrates with AI Mode in Google Search, Opening a New Customer Acquisition Channel for
+    Home and Commercial Service Businesses
+  summary: Jobber, the leading provider of software for home and commercial service businesses, today
+    announced a new integration with AI Mode in Google Search that enables eligible service pros to be
+    discovered and booked through AI-powered search experiences.
+  other_titles: []
+  label:
+    event_type: product_launch
+    is_new_information: true
+    sentiment:
+      GOOGL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 2704
+  published: 2026-11-04 12:14 ET
+  source: Yahoo
+  title: Nvidia's China Customers Face a Stunning 99% Chip Shortfall
+  summary: Chinese technology companies reportedly expect to receive only a small fraction of their orders
+    over the next four months.
+  other_titles:
+  - Alibaba and Tencent Face Stunning Nvidia Chip Shortfall Despite Millions of Orders
+  label:
+    event_type: regulatory
+    is_new_information: true
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 2935
+  published: 2026-11-05 00:16 ET
+  source: Yahoo
+  title: 'General Motors Gains 12% in a Week to a 52-Week High: Is There Room to Run?'
+  summary: Key TakeawaysGeneral Motors stock rose 12% in a week to a 52-week high, as Ford’s raised outlook
+    and the midterm results sent investors toward Detroit and away from Tesla. Consensus estimates have
+    GM’s normalized EPS rising to $16.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      TSLA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 3422
+  published: 2026-11-05 16:50 ET
+  source: Yahoo
+  title: Apple Flagged Supply Constraints and Rising Memory Costs Ahead of Its December Quarter. Here’s
+    What to Know.
+  summary: Apple flagged rising memory costs and supply constraints ahead of the December quarter after
+    posting fiscal Q4 revenue of $114.5 billion.
+  other_titles: []
+  label:
+    event_type: guidance_cut
+    is_new_information: false
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 3610
+  published: 2026-11-06 06:01 ET
+  source: Yahoo
+  title: Tesla Plans to Scale Back Cybertruck Production in Texas as Focus Shifts to Cybercab
+  summary: Tesla (NASDAQ:TSLA) intends to wind down production of its Cybertruck electric pickup at its
+    Gigafactory in Austin, Texas, around the middle of 2027, according to Chief Executive Officer Elon
+    Musk. The decision comes as the unconventional vehicle struggles to achieve widespread consumer acceptance,
+    prompting the company to prioritise manufacturing capacity for its recently introduced Cybercab autonomous
+    vehicle.
+  other_titles:
+  - Tesla plans Cybertruck wind-down but leaves model’s future unclear
+  - Tesla (TSLA) To End Cybertruck Production In 2027 As Cybercab Takes Priority
+  label:
+    event_type: other
+    is_new_information: true
+    sentiment:
+      TSLA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 3670
+  published: 2026-11-06 07:28 ET
+  source: Benzinga
+  title: Jobs Report Boosts December Fed Rate Hike Bets
+  summary: 'Capitulation Criteria 
+
+
+
+
+    Please click here for an enlarged chart of Direxion Daily Semiconductor Bull 3X ETF (NYSE:SOXL).
+
+
+
+
+    Note the following:
+
+
+
+
+
+    Semiconductors reflect the AI trade, and SOXL is the momo crowd’s'
+  other_titles: []
+  label:
+    event_type: macro
+    is_new_information: true
+    sentiment: {}
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 3673
+  published: 2026-11-06 07:30 ET
+  source: Yahoo
+  title: 'From Musk’s Tesla Cybertruck To Ternus’ Memory Warning: MAG 7 Voices In Midterm Election Week'
+  summary: Mag 7 leaders had plenty to say about the pressures shaping Big Tech, even as their stocks
+    moved in different directions. Nvidia faced another rough stretch, while Apple and Microsoft hit new
+    highs.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      TSLA: 0
+      NVDA: -1
+      AAPL: 1
+      MSFT: 1
+      GOOGL: 0
+      AMZN: 0
+      META: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 3727
+  published: 2026-11-06 08:43 ET
+  source: Yahoo
+  title: Nvidia, AMD, and Micron stocks lead chip sector higher following worst sell-off since 2020
+  summary: Nvida, AMD, Micron and Sandisk rebounded on Friday after the chip sector suffered its worst
+    daily drop since 2020.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 3775
+  published: 2026-11-06 09:51 ET
+  source: Yahoo
+  title: Cybertruck's Days Are Numbered. Here's What Tesla Has Planned.
+  summary: Tesla is clearing space in Texas for the Cybercab, but the robotaxi bet has far more to prove
+    than the pickup it’s replacing.
+  other_titles:
+  - Tesla Might be Giving Up On The Cybertruck
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      TSLA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 3813
+  published: 2026-11-06 10:36 ET
+  source: Yahoo
+  title: 'Stock Market Today: Dow Pares Losses After Jobs Surprise; Nvidia, AMD Lead Tech Rebound (Live
+    Coverage)'
+  summary: The Dow Jones index falls Friday after a strong October jobs report. Nvidia stock gains after
+    an AI trade rout.
+  other_titles:
+  - 'Stock Market Today: Dow Slides 500 Points Amid Surprise Jobs Report; Nvidia Leads Tech Rebound (Live
+    Coverage)'
+  - 'Stock Market Today: Nasdaq Bounces After Jobs Report; Moderna Races Higher (Live Coverage)'
+  label:
+    event_type: macro
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 4040
+  published: 2026-11-07 02:38 ET
+  source: Yahoo
+  title: Mark Gurman Expects “More Price Increases” on Apple Hardware Through 2027
+  summary: Key TakeawaysApple guided December-quarter gross margin to 45% to 46%, and Bloomberg’s Mark
+    Gurman expects more hardware price increases across 2027. Mac revenue rose 24% in the September quarter
+    despite June’s price increases.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      AAPL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 4463
+  published: 2026-11-09 03:48 ET
+  source: Benzinga
+  title: '''Google Escalates Nvidia Rivalry With Specialized Versions of AI Chips'' - Bloomberg Exclusive'
+  summary: https://www.bloomberg.com/news/articles/2026-11-09/google-escalates-nvidia-rivalry-with-new-versions-of-its-tpu-systems
+  other_titles: []
+  label:
+    event_type: product_launch
+    is_new_information: true
+    sentiment:
+      GOOGL: 1
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 4766
+  published: 2026-11-09 11:05 ET
+  source: Yahoo
+  title: Alphabet Stock Rises as Google Adds Two New TPU Variants
+  summary: The 8tx targets confidential computing with AMD, while the 8i Max handles long-context AI work
+  other_titles:
+  - Alphabet Stocks Rise 3.16% as Google Unveils Two New TPU Systems
+  label:
+    event_type: product_launch
+    is_new_information: true
+    sentiment:
+      GOOGL: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 4793
+  published: 2026-11-09 11:40 ET
+  source: Yahoo
+  title: JPMorgan Just Removed Alphabet From Its Analyst Focus List
+  summary: Google's search queries just hit a five-year growth high, yet revenue lagged far behind. JPMorgan
+    spotted the gap, and it is steering its near-term conviction toward a rival while keeping a bullish
+    long-term view.
+  other_titles: []
+  label:
+    event_type: analyst_rating
+    is_new_information: true
+    sentiment:
+      GOOGL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 4946
+  published: 2026-11-09 18:19 ET
+  source: Yahoo
+  title: Planet Labs Stock Has The Bull Case Changed After Defense Deals And Launch Pact
+  summary: Planet Labs PBC released the first light image from its Pelican-12 Gen 2 high resolution satellite,
+    the 25th spacecraft it has brought to orbit this year and the first in its fleet designed for 30 cm
+    class imagery with onboard NVIDIA Jetson edge compute. Pelican-12’s higher resolution design, lower
+    latency communications package and Planet’s new Berlin manufacturing facility together point to a
+    push toward faster deployment, richer data products and greater appeal for defense and...
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment: {}
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 5163
+  published: 2026-11-10 08:03 ET
+  source: SeekingAlpha
+  title: 'AMD: Alphabet Just Announced A $1 Trillion Game Changer'
+  summary: Advanced Micro Devices is poised for a sustained recovery, with prospects reinforced by accelerating
+    Google TPU adoption. Discover more on AMD in this update.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      GOOGL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 5168
+  published: 2026-11-10 08:08 ET
+  source: Yahoo
+  title: Chevron (CVX) Brings In A 25% Partner For Its Namibia Exploration Block
+  summary: Chevron (NYSE:CVX) agreed to farm out a 25% interest in its offshore Namibia PEL 82 license
+    to QatarEnergy. The transaction brings QatarEnergy into the Walvis Basin block, where Chevron has
+    been advancing its exploration program. QatarEnergy's entry introduces a new state backed partner
+    alongside Chevron in Namibia's emerging offshore sector. QatarEnergy buying 25% of Chevron's PEL 82
+    block is only one piece of what matters for this stock. We have also flagged 1 major warning sign
+    for...
+  other_titles: []
+  label:
+    event_type: m_and_a
+    is_new_information: true
+    sentiment:
+      CVX: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 5333
+  published: 2026-11-10 12:03 ET
+  source: Yahoo
+  title: 'Stock Market Today: Dow Dips On Hot Inflation Data; Nvidia Falls Again, Anthropic Sets IPO Range
+    (Live Coverage)'
+  summary: 'Stock Market Today: The Dow Jones index falls Tuesday on a hot inflation report. Anthropic
+    prices its IPO range. Nvidia sells off.'
+  other_titles: []
+  label:
+    event_type: macro
+    is_new_information: true
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 5616
+  published: 2026-11-11 04:15 ET
+  source: Yahoo
+  title: Will Wider Loss Guidance Change Clarivate Stock Narrative
+  summary: Clarivate reported third quarter 2026 sales of US$481.6 million, a larger net loss of US$80.8
+    million and booked US$62.2 million of goodwill and intangible asset impairments, alongside guidance
+    that points to continued net losses for the full year. The business is pairing heavier accounting
+    charges and a wider year to date loss with efforts to push high value IP data into AI workflows through
+    IPOne and Microsoft Copilot. It is aiming to deepen integration with how corporate and law firm...
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment: {}
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 5774
+  published: 2026-11-11 09:50 ET
+  source: Yahoo
+  title: Apple Slides 4% as Ternus Calls Memory Pricing “Unprecedented” Despite a Record $114.5 Billion
+    Quarter
+  summary: Key TakeawaysApple fell about 4% after guiding December quarter gross margin to 45% to 46%,
+    below the 46. 3% analysts expected.
+  other_titles: []
+  label:
+    event_type: guidance_cut
+    is_new_information: true
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 5930
+  published: 2026-11-11 14:37 ET
+  source: Yahoo
+  title: CoreWeave Sees “10x as Much Qualified Demand” as Capacity as Old Nvidia Chips Reprice Higher
+  summary: Key TakeawaysCoreWeave’s CEO said on its third-quarter call that the company has 10x as much
+    qualified demand as available capacity through 2027, and that pricing on its older Nvidia Ampere and
+    Hopper chips rose 30% to 50% from the second quarter. Older GPUs come off contract with their loans
+    already repaid, so renting them out again at higher prices may be the most profitable revenue CoreWeave
+    can earn.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 5996
+  published: 2026-11-11 17:10 ET
+  source: Yahoo
+  title: Amazon (AMZN) Could Face Trial In Italy Over Unpaid Import VAT
+  summary: Amazon.com (NasdaqGS:AMZN) faces a potential criminal trial in Italy over alleged unpaid import
+    VAT and customs duties on non EU goods. Italian prosecutors are targeting Amazon's European unit and
+    managers over marketplace sales of millions of products imported from outside the EU. The case centers
+    on alleged failures to account for VAT and duties on third party cross border shipments handled through
+    Amazon's European marketplace. The Italian investigation into alleged unpaid import VAT and...
+  other_titles: []
+  label:
+    event_type: lawsuit
+    is_new_information: true
+    sentiment:
+      AMZN: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 6057
+  published: 2026-11-12 00:26 ET
+  source: Yahoo
+  title: 'Nvidia’s Next CEO Could Come From Inside – Or Arm: Here’s Who Traders Are Watching In The Succession
+    Race'
+  summary: Some directors reportedly favor CFO Colette Kress as interim CEO, while an outside firm searches
+    for successors.
+  other_titles: []
+  label:
+    event_type: exec_change
+    is_new_information: true
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 6088
+  published: 2026-11-12 02:46 ET
+  source: Benzinga
+  title: BTIG Reiterates Buy on Walmart, Maintains $140 Price Target
+  summary: BTIG  analyst Robert Drbul   reiterates Walmart (NASDAQ:WMT) with a Buy and maintains $140
+    price target.
+  other_titles: []
+  label:
+    event_type: analyst_rating
+    is_new_information: false
+    sentiment:
+      WMT: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 6202
+  published: 2026-11-12 06:36 ET
+  source: Benzinga
+  title: Jim Cramer Says Jensen Huang's NVIDIA Exit 'Had to Happen'
+  summary: NVIDIA stock plunges to a 52-week low after CEO Jensen Huang resigns amid China scrutiny. CFO
+    Colette Kress takes over as interim CEO.
+  other_titles: []
+  label:
+    event_type: exec_change
+    is_new_information: false
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 6238
+  published: 2026-11-12 07:04 ET
+  source: Benzinga
+  title: Who is Colette Kress? 5 Things to Know About New Nvidia CEO
+  summary: Colette Kress is the new interim CEO of Nvidia, replacing co-founder Jensen Huang. Here&#39;s
+    some interesting facts about Kress.
+  other_titles:
+  - Who is NVIDIA’s new CEO Colette Kress?
+  - What we know about Colette Kress, Nvidia's interim CEO
+  - Who is Colette Kress, Nvidia's interim CEO? Longtime exec takes top spot after Jensen Huang resigns
+  - Colette Kress named Nvidia interim CEO as Jensen Huang's abrupt resignation raises investor concerns
+  label:
+    event_type: exec_change
+    is_new_information: false
+    sentiment:
+      NVDA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 6331
+  published: 2026-11-12 09:00 ET
+  source: Yahoo
+  title: Tigo Energy and Google Cloud Pair AI-Powered Tools for Solar Installers and Utilities
+  summary: 'LOS GATOS, Calif., November 12, 2026--Tigo Energy, Inc. (NASDAQ: TYGO) ("Tigo" or "Company"),
+    a leading provider of intelligent solar and energy software solutions, today announced a collaboration
+    with Google Cloud to develop AI-enabled operational workflows for solar installers and distributed
+    energy portfolios. By making core Tigo data and software products available through Google Cloud,
+    Tigo aims to deliver faster deployment, simplified data integration, and additional insights with
+    Gemini.'
+  other_titles: []
+  label:
+    event_type: product_launch
+    is_new_information: true
+    sentiment:
+      GOOGL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 6474
+  published: 2026-11-12 12:20 ET
+  source: SeekingAlpha
+  title: 'Apple: Deserves Costco''s Multiple (Rating Upgrade)'
+  summary: Apple stock is upgraded to "Hold" amid consistent EPS beats and resilient fundamentals, but
+    it's still difficult to find a path for meaningful upside.
+  other_titles: []
+  label:
+    event_type: analyst_rating
+    is_new_information: false
+    sentiment:
+      AAPL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 6497
+  published: 2026-11-12 12:47 ET
+  source: Yahoo
+  title: Super Micro sinks as DOJ probes possible China smuggling links to Nvidia fallout
+  summary: Investing.com -- Super Micro Computer shares tumbled 12% after Bloomberg reported that the
+    U.S. Justice Department is investigating whether entities linked to Alice Huang, a woman suspected
+    by US officials of potentially targeting former Nvidia CEO Jensen Huang, were involved in efforts
+    to smuggle Super Micro products into China.
+  other_titles: []
+  label:
+    event_type: regulatory
+    is_new_information: true
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 6660
+  published: 2026-11-12 20:14 ET
+  source: Yahoo
+  title: What Cerebras Systems (CBRS) Said on Its Q3 Earnings Call
+  summary: Cerebras Systems (NASDAQ:CBRS) raised its 2026 financial outlook after reporting record third-quarter
+    core revenue and announcing a cloud agreement with Microsoft, while executives said data center delays
+    have put portions of its OpenAI contract behind schedule. Chief Executive Officer Andrew Feldm
+  other_titles: []
+  label:
+    event_type: guidance_raise
+    is_new_information: true
+    sentiment:
+      MSFT: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 7309
+  published: 2026-11-14 09:30 ET
+  source: Benzinga
+  title: What Is Next for Jensen Huang? His Top Options After Leaving Nvidia
+  summary: Explore the top options for Jensen Huang after he left Nvidia after admitting to affairs, including
+    with an alleged Chinese spy.
+  other_titles: []
+  label:
+    event_type: exec_change
+    is_new_information: false
+    sentiment:
+      NVDA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 7482
+  published: 2026-11-15 11:20 ET
+  source: Benzinga
+  title: Financial Times Reported Sunday, Jensen Huang Discusses Comeback As Nvidia CEO With Allies
+  summary: https://www.ft.com/content/45383d86-33c4-4d99-86e5-5e058d3567c1?FTCamp=engage/CAPI/app/Channel_Refinitiv//B2B
+  other_titles: []
+  label:
+    event_type: exec_change
+    is_new_information: true
+    sentiment:
+      NVDA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 7644
+  published: 2026-11-16 03:39 ET
+  source: Yahoo
+  title: European shares flat as Nvidia turmoil lingers and markets brace for AI mega-tests
+  summary: Investing.com - European shares were flat on Monday as markets struggled to find their footing
+    following a whiplash week capped by the shock exit of Nvidia CEO Jensen Huang.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 7936
+  published: 2026-11-16 11:52 ET
+  source: Benzinga
+  title: Tech Stocks Wipe Out $960 Billion as Washington Shuts China's AI Chip Back Door in 5 Countries
+  summary: Nvidia and chip stocks fall as a new US rule requires licenses for AI chips in Singapore, Malaysia,
+    Thailand, Indonesia and Brazil. SMH drops 4.7%.
+  other_titles: []
+  label:
+    event_type: regulatory
+    is_new_information: true
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 8161
+  published: 2026-11-17 01:00 ET
+  source: Yahoo
+  title: Watch these Chinese chip stocks as U.S. tightens access to Nvidia hardware
+  summary: Investing.com -- Washington closed the "back door" through which China was still reaching top-tier
+    Nvidia compute-- a move that strengthens Beijing’s case for domestic chips and stands to potentially
+    benefit local chipmakers, especially those with exposure to artificial intelligence.
+  other_titles: []
+  label:
+    event_type: regulatory
+    is_new_information: false
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 8564
+  published: 2026-11-17 12:21 ET
+  source: Benzinga
+  title: NVIDIA Sees Q4 Sales $126.100B-$133.900B vs $125.163B Est
+  summary: NVIDIA (NASDAQ:NVDA) sees Q4 sales of $126.100 billion-$133.900 billion vs $125.163 billion
+    analyst estimate.
+  other_titles: []
+  label:
+    event_type: guidance_raise
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 8743
+  published: 2026-11-17 18:11 ET
+  source: Yahoo
+  title: Nvidia sees strong growth in first earnings report without Huang
+  summary: Nvidia's latest earnings are the first time the chipmaker has reported financial results without
+    founder and former CEO Jensen Huang at the helm.
+  other_titles: []
+  label:
+    event_type: earnings_beat
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 8813
+  published: 2026-11-18 02:11 ET
+  source: ChartMill
+  title: 'Stock Market Today: Nvidia (NVDA) Beats and Raises Without Huang as Software Stocks Buckle Under
+    the Anthropic Threat'
+  summary: Nvidia topped forecasts and lifted next year’s growth outlook in its first call without Jensen
+    Huang. Software stocks slumped ahead of Anthropic’s IPO, Nike fell after its investor day and Disney
+    slipped despite a beat.
+  other_titles: []
+  label:
+    event_type: earnings_beat
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 8854
+  published: 2026-11-18 04:41 ET
+  source: Benzinga
+  title: 'Stock Market Today: Dow Jones, S&P 500, Nasdaq 100 Futures Trade Mixed Ahead of FOMC Minutes—
+    NVDA, AAOI, PANW in Focus (UPDATED)'
+  summary: U.S. stocks rose on Wednesday, as the Dow Jones, S&amp;P 500, and Nasdaq 100 index futures
+    advanced, following Tuesday&#39;s lower close.
+  other_titles: []
+  label:
+    event_type: macro
+    is_new_information: false
+    sentiment:
+      NVDA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 8861
+  published: 2026-11-18 05:00 ET
+  source: Benzinga
+  title: Evercore ISI Group Maintains In-Line on NVIDIA, Lowers Price Target to $184
+  summary: Evercore ISI Group  analyst Mark Lipacis   maintains NVIDIA (NASDAQ:NVDA) with a In-Line and
+    lowers the price target from $186 to $184.
+  other_titles: []
+  label:
+    event_type: analyst_rating
+    is_new_information: true
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 8913
+  published: 2026-11-18 06:16 ET
+  source: Yahoo
+  title: Microsoft Makes Major AI Move With DeepSeek Partnership
+  summary: Microsoft partnered with Baseten to bring its AI inference platform to Microsoft Foundry.
+  other_titles: []
+  label:
+    event_type: product_launch
+    is_new_information: true
+    sentiment:
+      MSFT: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 8915
+  published: 2026-11-18 06:18 ET
+  source: Yahoo
+  title: 'Former Elon Musk Adviser: ''We''ve Given Tech CEOs A Free Pass'''
+  summary: Nvidia's board has shot down Jensen Huang's offer to return to lead the company, as the saga
+    over his affair with an alleged Chinese spy rumbles on. Dex Hunter-Torricke tells Bloomberg Radio
+    "we have been living for the last couple of decades with this whole mythos that a powerful founder
+    CEO is essential to the success of these companies." He's the founder of The Center For Tomorrow and
+    once worked for Elon Musk and Mark Zuckerberg and has been speaking to Bloomberg's Tiwa Adebayo and
+    Ben Boulos about the state of Silicon Valley, and the oversight of tech companies in the AI era.
+  other_titles: []
+  label:
+    event_type: exec_change
+    is_new_information: false
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 9006
+  published: 2026-11-18 08:10 ET
+  source: Yahoo
+  title: US Equity Futures Mostly Higher Pre-Bell as Nvidia Posts Higher-Than-Expected Financial Results
+  summary: US equity futures were mostly higher pre-bell Wednesday as traders assessed Nvidia's (NVDA)
+    higher-t
+  other_titles: []
+  label:
+    event_type: earnings_beat
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 9084
+  published: 2026-11-18 10:00 ET
+  source: Yahoo
+  title: Bitwarden Makes Passkeys Easier to Use with New Integrations Across Windows and macOS
+  summary: SANTA BARBARA, Calif., November 18, 2026--Bitwarden, the trusted leader in passkey, password,
+    and secrets management, today announced expanded passkey integrations across Windows and macOS, making
+    it easier to access Bitwarden and use passkeys through native operating system authentication. Users
+    can log in to Bitwarden and unlock their vaults using passkeys verified through Windows Hello or Apple
+    Touch ID. Native operating system integration also enables Windows 11 and macOS to recognize Bitwar
+  other_titles: []
+  label:
+    event_type: product_launch
+    is_new_information: true
+    sentiment: {}
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 9298
+  published: 2026-11-18 14:52 ET
+  source: Yahoo
+  title: Nvidia Revamps Its Growth Forecast as the CEO Search Goes On
+  summary: Customer financing could shape how quickly new systems go live.
+  other_titles: []
+  label:
+    event_type: guidance_raise
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 9299
+  published: 2026-11-18 14:52 ET
+  source: Yahoo
+  title: In 2008, The “Walmart Recession Signal” Neared A Record As The Market Collapsed. One Economist
+    Says It Is Starting To Rise Again
+  summary: A market signal that peaked as the financial system collapsed in 2008 is climbing again, and
+    one economist says it points directly at what the Federal Reserve does next.
+  other_titles: []
+  label:
+    event_type: macro
+    is_new_information: false
+    sentiment:
+      WMT: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 9495
+  published: 2026-11-19 02:33 ET
+  source: Yahoo
+  title: 'Nvidia Guides 75% Growth. Gil Luria: “Maybe We Grow 25% to 50%.” Here’s What 10x Earnings Prices
+    In'
+  summary: Key TakeawaysNvidia raised its fiscal 2028 revenue growth outlook to about 75%, from 70%, while
+    analysts expect about 69%. D.
+  other_titles: []
+  label:
+    event_type: guidance_raise
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 9874
+  published: 2026-11-19 12:05 ET
+  source: Yahoo
+  title: Walmart Stocks Fall 1.95% Despite Earnings Beat and Raised Outlook
+  summary: Revenue rose 5.2% to $188.8 billion and ads grew 25%, but a premium valuation set a high bar.
+  other_titles: []
+  label:
+    event_type: earnings_beat
+    is_new_information: true
+    sentiment:
+      WMT: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 9899
+  published: 2026-11-19 12:36 ET
+  source: Yahoo
+  title: Nvidia Stocks Rise 4.63% as $10 Billion Anthropic Stake Lands on IPO Day
+  summary: Nvidia is buying 120.5 million Anthropic shares at the $83 IPO price as its board rules out
+    Jensen Huang's return.
+  other_titles: []
+  label:
+    event_type: m_and_a
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 10022
+  published: 2026-11-19 16:00 ET
+  source: Yahoo
+  title: 'Walmart Inc (WMT) (Q3 2027) Earnings Call Highlights: Raised Guidance, 23% US E-Commerce Growth
+    ...'
+  summary: Walmart Inc (WMT) beats sales guidance with 4.4% constant-currency growth, lifts full-year
+    outlook, and leans into advertising, marketplace and fast delivery to outpace rising costs.
+  other_titles: []
+  label:
+    event_type: guidance_raise
+    is_new_information: true
+    sentiment:
+      WMT: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 10391
+  published: 2026-11-20 08:56 ET
+  source: Benzinga
+  title: Raymond James Maintains Outperform on Walmart, Raises Price Target to $140
+  summary: Raymond James  analyst Bobby Griffin   maintains Walmart (NASDAQ:WMT) with a Outperform and
+    raises the price target from $130 to $140.
+  other_titles: []
+  label:
+    event_type: analyst_rating
+    is_new_information: true
+    sentiment:
+      WMT: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 10472
+  published: 2026-11-20 10:37 ET
+  source: Benzinga
+  title: Telsey Advisory Group Maintains Outperform on Walmart, Raises Price Target to $145
+  summary: Telsey Advisory Group  analyst Joseph Feldman   maintains Walmart (NASDAQ:WMT) with a Outperform
+    and raises the price target from $130 to $145.
+  other_titles: []
+  label:
+    event_type: analyst_rating
+    is_new_information: true
+    sentiment:
+      WMT: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 10497
+  published: 2026-11-20 11:24 ET
+  source: Yahoo
+  title: J&J to install first Ottava robot in US hospital
+  summary: The commercial agreement with Memorial Hermann-Texas Medical Center comes in the same week
+    that rival Medtronic revealed expanded FDA clearance for its Hugo robot in general surgical procedures.
+  other_titles: []
+  label:
+    event_type: product_launch
+    is_new_information: true
+    sentiment:
+      JNJ: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 10722
+  published: 2026-11-20 19:19 ET
+  source: Yahoo
+  title: Generac Stock In Focus After Earnings Beat And Amazon Supply Deal
+  summary: Generac Holdings reported Q3 2026 results with 16.2% revenue growth, better than expected adjusted
+    EPS and EBITDA, and highlighted rapid data center demand. A long term Amazon supply agreement and
+    a larger data center backlog illustrate how Generac Holdings is focusing on large scale power needs
+    despite weaker residential energy storage. This article examines how Generac Holdings' investment
+    narrative is shaped by the Amazon data center agreement and stronger Q3 earnings. Scan how Generac...
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: true
+    sentiment:
+      AMZN: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 10754
+  published: 2026-11-20 23:00 ET
+  source: Yahoo
+  title: Startup sues Apple in India over tap-to-share contacts feature
+  summary: A U.S. startup is seeking $162 million in damages and an injunction to impact iPhone and Apple
+    Watch imports to India.
+  other_titles: []
+  label:
+    event_type: lawsuit
+    is_new_information: true
+    sentiment:
+      AAPL: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 11021
+  published: 2026-11-22 05:04 ET
+  source: Yahoo
+  title: 'Plot Twist: As CFO, Nvidia’s Interim CEO Said “Over 99%” of Singapore Billings Were for U.S.
+    Customers'
+  summary: Key TakeawaysNVIDIA fell 14% on Friday after Reuters reported that the SEC’s probe of the chipmaker
+    is examining possible accounting issues. As CFO in August 2025, interim CEO Colette Kress said over
+    99% of data center compute revenue billed to Singapore was for U.
+  other_titles: []
+  label:
+    event_type: regulatory
+    is_new_information: false
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 11185
+  published: 2026-11-22 20:02 ET
+  source: Yahoo
+  title: XPENG Launches Public Advanced ADAS Test Rides at Its Paris Store, Becoming the First Chinese
+    Automaker to Offer the Experience Overseas
+  summary: As the first Chinese automaker to introduce public advanced ADAS test rides at a European retail
+    store, XPENG brings intelligent driving beyond industry showcases and closer to everyday consumers,
+    joining Tesla as only one of two global automakers bringing advanced ADAS experiences to European
+    consumers.The initiative marks XPENG's first overseas retail-based intelligent driving test ride experience,
+    building on its large-scale public debut at the 2026 Paris Motor Show.Powered by XPENG's VLA 2.0
+  other_titles: []
+  label:
+    event_type: product_launch
+    is_new_information: true
+    sentiment: {}
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 11229
+  published: 2026-11-23 04:14 ET
+  source: Yahoo
+  title: Walmart raises fiscal 2027 outlook again after Q3 growth
+  summary: The retailer expects constant-currency net sales to increase between 4.9% and 5.2%, compared
+    with the 4% to 5% range projected in August 2026.
+  other_titles: []
+  label:
+    event_type: guidance_raise
+    is_new_information: true
+    sentiment:
+      WMT: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 11369
+  published: 2026-11-23 07:34 ET
+  source: Benzinga
+  title: Baird Reiterates Neutral on NVIDIA, Maintains $200 Price Target
+  summary: Baird  analyst Tristan Gerra   reiterates NVIDIA (NASDAQ:NVDA) with a Neutral and maintains
+    $200 price target.
+  other_titles: []
+  label:
+    event_type: analyst_rating
+    is_new_information: false
+    sentiment:
+      NVDA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 11431
+  published: 2026-11-23 08:47 ET
+  source: Yahoo
+  title: Is The Fed Fighting The Wrong Inflation?
+  summary: 'Today''s big story: Reported SEC Probe: Could Nvidia Stock Fall To $92.'
+  other_titles:
+  - 'The Inflation Math, Updated: The Fed Is Fighting Oil'
+  label:
+    event_type: macro
+    is_new_information: false
+    sentiment: {}
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 11566
+  published: 2026-11-23 11:39 ET
+  source: Yahoo
+  title: Amazon To Buy Decart's AI Technology To Boost Trainium Chip Performance, Cut AI Costs
+  summary: Amazon said the Decart's technology would help optimize AI inference and improve custom-silicon
+    performance, allowing customers to train and run AI models faster and at lower costs.
+  other_titles:
+  - Amazon to acquire Decart’s AI optimisation technology
+  label:
+    event_type: m_and_a
+    is_new_information: true
+    sentiment:
+      AMZN: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 11839
+  published: 2026-11-24 02:22 ET
+  source: Yahoo
+  title: Tech firms soar as Huang's return reinvigorates AI trade
+  summary: Technology firms rocketed on Tuesday as Asia joined a global stock surge following the reinstatement
+    of Jensen Huang as Nvidia boss less than two weeks after stepping down over extramarital affairs,
+    including with an alleged Chinese spy.Just this weekend, The New York Times added further details
+    to the allegations, saying Alice Huang had been in touch with China's top spy agency during the secret
+    affair.
+  other_titles: []
+  label:
+    event_type: exec_change
+    is_new_information: true
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 11845
+  published: 2026-11-24 02:49 ET
+  source: Benzinga
+  title: Meta Stock Dips Premarket As Class C Share Pause Delays $60 Billion AI Funding Plan
+  summary: Meta pauses its Class C stock rollout amid a Delaware shareholder lawsuit, delaying a $60 billion
+    share sale meant to fund AI investments.
+  other_titles: []
+  label:
+    event_type: lawsuit
+    is_new_information: true
+    sentiment:
+      META: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 11850
+  published: 2026-11-24 03:00 ET
+  source: SeekingAlpha
+  title: 'Nvidia: For The First Time, I Don''t Know What To Do (Rating Downgrade)'
+  summary: "Nvidia Corporation rallied over 31% on Jensen Huangâ\x80\x99s return, but I see renewed governance\
+    \ risks, not an all-clear. I downgrade the NVDA stock to Hold."
+  other_titles: []
+  label:
+    event_type: analyst_rating
+    is_new_information: false
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 11990
+  published: 2026-11-24 07:10 ET
+  source: Yahoo
+  title: Meta's $60 Billion AI Funding Plan Faces Delay Amid Shareholder Lawsuit
+  summary: Shareholder litigation challenges Meta's proposed recapitalization and delays a financing program
+    intended to support AI investments.
+  other_titles: []
+  label:
+    event_type: lawsuit
+    is_new_information: true
+    sentiment:
+      META: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 12074
+  published: 2026-11-24 09:04 ET
+  source: SeekingAlpha
+  title: 'Nvidia: Ignore The Drama, The AI Factory Moat Is Widening'
+  summary: 'The bull case for Nvidia Corporation: DCF puts its target well above market. My DCF valuation
+    yields a price target well above the current market price of shares.'
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      NVDA: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 12158
+  published: 2026-11-24 11:13 ET
+  source: Yahoo
+  title: Symbotic Q4 Earnings Call Details Walmart Deal and Revenue Timing
+  summary: SYM's expanded Walmart deal is set to add nearly $7B to backlog as the company outlines fiscal
+    2027 revenue timing and in-store automation plans.
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: true
+    sentiment:
+      WMT: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 12172
+  published: 2026-11-24 11:37 ET
+  source: Yahoo
+  title: Amazon’s $7.5 billion Decart tech deal makes Wedbush’s case for chip choice
+  summary: Amazon.com Inc (NASDAQ:AMZN) plans to acquire Decart’s AI technology and hire its co-founders
+    and research team in a deal Bloomberg values at about $7.5 billion, a move Wedbush sees as a step
+    toward reducing reliance on Nvidia Corp (NASDAQ:NVDA, XETRA:NVD) CUDA software. The technology behind...
+  other_titles: []
+  label:
+    event_type: m_and_a
+    is_new_information: true
+    sentiment:
+      AMZN: 1
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 12462
+  published: 2026-11-25 04:04 ET
+  source: Yahoo
+  title: Vertiv Lost 11% in a Month. Evercore Cut Its Target, but Still Sees 58% Upside
+  summary: Key TakeawaysVertiv (VRT:NYSE) is down 11% in the past month. A midterm scare over data-center
+    construction and an AI selloff that also hit Nvidia (NVDA:NASDAQ), GE Vernova (GEV:NYSE), and Bloom
+    Energy (BE:NYSE) erased its jump on earnings.
+  other_titles: []
+  label:
+    event_type: analyst_rating
+    is_new_information: false
+    sentiment: {}
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 12721
+  published: 2026-11-25 11:05 ET
+  source: Yahoo
+  title: Tariffs are back as Anthropic sinks further below its IPO price
+  summary: The 8:30 hosts Julie Hyman and Jake Conley, joined on the couch by BD8 Capital Partners CEO
+    and CIO Barbara Doran, tackle the top stories of the day. Including the Trump administration's sweeping
+    new Section 301 tariffs of 20% on China and dozens of other economies, in-line PCE inflation and a
+    third-quarter GDP revision up to 4.3% that keep a December Fed hike in play, Anthropic sliding toward
+    $78 and well below its $83 IPO price, and whether Jensen Huang is the right leader for Nvidia in a
+    new regulatory era.
+  other_titles: []
+  label:
+    event_type: macro
+    is_new_information: true
+    sentiment:
+      AAPL: -1
+      WMT: -1
+      AMZN: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 12810
+  published: 2026-11-25 14:15 ET
+  source: Benzinga
+  title: $100 Invested In JPMorgan Chase 15 Years Ago Would Be Worth This Much Today
+  summary: JPMorgan Chase (NYSE:JPM) has outperformed the market over the past 15 years by 4.55% on an
+    annualized basis producing an average annual return of 16.9%. Currently, JPMorgan Chase has a market
+    capitalization of $842.09
+  other_titles: []
+  label:
+    event_type: other
+    is_new_information: false
+    sentiment:
+      JPM: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 12817
+  published: 2026-11-25 14:28 ET
+  source: Yahoo
+  title: Nvidia to Pay $290 Million to Settle Long-Running Crypto Mining Revenue Lawsuit
+  summary: The proposed cash settlement would resolve a shareholder suit alleging the chipmaker hid how
+    much of its 2017-2018 gaming revenue came from crypto miners.
+  other_titles: []
+  label:
+    event_type: lawsuit
+    is_new_information: true
+    sentiment:
+      NVDA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 12919
+  published: 2026-11-25 22:22 ET
+  source: Yahoo
+  title: Trump admin weighed using Cold War law to reinstate Nvidia CEO Huang, WaPo reports
+  summary: Investing.com -- Senior Trump administration officials discussed using a Cold War-era law to
+    pressure Nvidia to bring back Jensen Huang as chief executive, the Washington Post reported on Wednesday,
+    citing three people familiar with the matter.
+  other_titles: []
+  label:
+    event_type: regulatory
+    is_new_information: true
+    sentiment:
+      NVDA: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: true
+- cluster_id: 13045
+  published: 2026-11-26 07:57 ET
+  source: Yahoo
+  title: An Apple Executive Just Filed to Sell $19 Million of Apple Stock With Shares a Hair Below Their
+    Record
+  summary: Apple's COO just told the SEC he plans to sell, and unlike a colleague's sale a day earlier,
+    no pre-set trading plan appears behind it. Does the timing hide a signal, or is it just routine after
+    a big year?
+  other_titles:
+  - Apple’s COO Has Now Filed to Sell $39 Million of Stock in 3 Days
+  label:
+    event_type: other
+    is_new_information: true
+    sentiment:
+      AAPL: 0
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 13171
+  published: 2026-11-26 13:15 ET
+  source: Yahoo
+  title: Super Micro Computer (SMCI) Faces Southeast Asia AI Server Disruption After Export Halt
+  summary: Super Micro Computer (NasdaqGS:SMCI) faces supply disruption after Nvidia suspended advanced
+    AI server shipments to Southeast Asia under new US export controls. The pause affects Nvidia's high
+    end AI chips used in Supermicro systems that target large scale AI data center deployments in the
+    region. Customers in key Southeast Asian markets that had been expanding AI data centers as an alternative
+    to China are now exposed to delivery uncertainty. Nvidia's export control driven halt on advanced...
+  other_titles: []
+  label:
+    event_type: regulatory
+    is_new_information: true
+    sentiment:
+      NVDA: -1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false
+- cluster_id: 13431
+  published: 2026-11-27 08:10 ET
+  source: Yahoo
+  title: Janssen Injunction Delays Alvotech’s US Biosimilar Rollout
+  summary: Alvotech (NASDAQ:ALVO) shares are falling during Friday’s premarket session as traders digest
+    a preliminary injunction tied to its AVT05 program. ALVO Stock Drops After AVT05 Preliminary Injunction
+    Alvotech said a U.S. District Court for the Eastern District of Virginia granted Johnson & Johnson’s
+    (NYSE:JNJ) Janssen’s request for a preliminary injunction relating to AVT05, its proposed biosimilar
+    to Simponi and Simponi Aria (golimumab). Simponi is a prescription medicine used to treat adults wit
+  other_titles: []
+  label:
+    event_type: lawsuit
+    is_new_information: true
+    sentiment:
+      JNJ: 1
+    suggested_by: claude-sonnet-5-5
+    reviewed: true
+    reviewed_by: claude-opus-5-5
+    changed_in_review: false

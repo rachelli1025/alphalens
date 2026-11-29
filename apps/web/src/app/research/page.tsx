@@ -23,6 +23,7 @@ const EXAMPLES = [
   "Rank all companies by fiscal 2025 operating margin",
   "What are Nvidia's biggest risks and how fast did its revenue grow?",
   "Compare Apple and Microsoft net margins and explain the difference",
+  "What negative news has there been about Nvidia in the last two weeks?",
 ];
 
 type Turn = {

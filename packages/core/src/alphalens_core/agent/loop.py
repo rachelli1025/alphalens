@@ -19,6 +19,7 @@ Rules the API depends on:
 import logging
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 import anthropic
@@ -40,6 +41,8 @@ SYSTEM_PROMPT = """\
 You are AlphaLens, a research assistant for US equities. Answer using the tools; do not \
 rely on outside knowledge for facts about companies.
 
+Today is {today}.
+
 Companies with data (ticker: name):
 {companies}
 
@@ -48,6 +51,9 @@ How to work:
 Compute ratios in SQL. Say which fiscal year and period each number is for.
 - Explanations, risks, strategy, what management says: use search_filings and cite the \
 passages you rely on.
+- Recent events and news (what happened lately, deals, lawsuits, regulation, ratings): \
+use search_news_events and cite the headlines you rely on. News covers about the last \
+month; filings cover the latest annual report.
 - Many questions need both: get the numbers, then search for the reasons.
 - If a query is rejected or fails, read the error and fix the SQL.
 - If the data does not answer the question, say so plainly instead of guessing.
@@ -158,7 +164,10 @@ def stream_agent(
     history: Sequence[tuple[str, str]] = (),
 ) -> Iterator[AgentEvent]:
     """history: earlier (question, answer) pairs of the conversation, oldest first."""
-    system = SYSTEM_PROMPT.format(companies="\n".join(f"{t}: {n}" for t, n in companies.items()))
+    system = SYSTEM_PROMPT.format(
+        today=date.today().isoformat(),
+        companies="\n".join(f"{t}: {n}" for t, n in companies.items()),
+    )
     messages: list[dict[str, Any]] = []
     for q, a in history:
         messages += [{"role": "user", "content": q}, {"role": "assistant", "content": a}]
