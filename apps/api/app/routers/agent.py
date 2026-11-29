@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from alphalens_core import telemetry
 from alphalens_core.agent.loop import AgentEvent, Done, TextDelta, ToolEnd, ToolStart, stream_agent
 from alphalens_core.agent.tools import ToolContext
 from alphalens_core.config import get_settings
@@ -156,6 +157,8 @@ def event_stream(events: Iterator[AgentEvent]) -> Iterator[str]:
         # log only: provider errors include request IDs and account details.
         log.exception("agent run failed")
         yield _sse("error", {"message": "the research agent failed; please try again"})
+    finally:
+        telemetry.flush()  # this run's Claude calls -> llm_calls
 
 
 def sse_response(events: Iterator[AgentEvent]) -> StreamingResponse:

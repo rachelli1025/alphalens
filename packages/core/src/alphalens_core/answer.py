@@ -11,6 +11,7 @@ from typing import Any
 
 import anthropic
 
+from alphalens_core import telemetry
 from alphalens_core.pricing import FALLBACK_MODELS, cost_usd
 from alphalens_core.retrieval import RetrievedChunk
 
@@ -104,19 +105,21 @@ def answer_question(
         # the same call instead of returning an empty refusal.
         extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 
-    response = client.beta.messages.create(
-        model=model,
-        max_tokens=16000,
-        system=SYSTEM_PROMPT,
-        output_config={"effort": effort},
-        **extra,
-        messages=[
-            {
-                "role": "user",
-                "content": [*build_documents(chunks), {"type": "text", "text": question}],
-            }
-        ],
-    )
+    with telemetry.track("answer", model) as call:
+        response = client.beta.messages.create(
+            model=model,
+            max_tokens=16000,
+            system=SYSTEM_PROMPT,
+            output_config={"effort": effort},
+            **extra,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [*build_documents(chunks), {"type": "text", "text": question}],
+                }
+            ],
+        )
+        call.done(response)
 
     refused = response.stop_reason == "refusal"
     parts = parse_content(response.content, chunks)

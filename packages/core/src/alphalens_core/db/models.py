@@ -1,6 +1,6 @@
 """Tables: companies, filings, sections, chunks, financial facts, conversations,
-messages, news articles, event clusters, news events and daily prices.
-See docs/DESIGN.md §10."""
+messages, news articles, event clusters, news events, daily prices, LLM calls and eval
+runs. See docs/DESIGN.md §10."""
 
 import uuid
 from datetime import date, datetime
@@ -317,3 +317,48 @@ class PriceDaily(Base):
     )
 
     __table_args__ = (Index("ix_prices_daily_date", "date"),)
+
+
+class LlmCall(Base):
+    """One Claude API call: what it was for, tokens, list-price cost, latency, outcome.
+
+    Written in batches by alphalens_core.telemetry; the Admin page and cost questions
+    ("what did extraction cost this week?") read it.
+    """
+
+    __tablename__ = "llm_calls"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(32), nullable=False)  # agent, extraction, ...
+    model: Mapped[str] = mapped_column(String(64), nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    batch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    cost_usd: Mapped[float | None] = mapped_column(Numeric(12, 6))  # None: unknown model price
+    latency_ms: Mapped[int | None] = mapped_column(Integer)  # None for batch results
+    ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    error: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (Index("ix_llm_calls_created_at", "created_at"),)
+
+
+class EvalRun(Base):
+    """One run of an eval suite, so scores can be tracked over time (DESIGN.md §13)."""
+
+    __tablename__ = "eval_runs"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    suite: Mapped[str] = mapped_column(String(32), nullable=False)  # retrieval, agent, extraction
+    git_sha: Mapped[str | None] = mapped_column(String(40))
+    model: Mapped[str | None] = mapped_column(String(64))  # system under test, if any
+    dataset: Mapped[str] = mapped_column(String(200), nullable=False)
+    metrics: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    cost_usd: Mapped[float | None] = mapped_column(Numeric(10, 4))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (Index("ix_eval_runs_suite_created_at", "suite", "created_at"),)

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from alphalens_core import telemetry
 from alphalens_core.answer import Answer, AnswerPart, answer_question
 from alphalens_core.config import Settings, get_settings
 from alphalens_core.db.session import get_sync_sessionmaker
@@ -224,4 +225,5 @@ def ask(
             status_code=502, detail="the answer service is temporarily unavailable"
         ) from exc
 
+    telemetry.flush()  # this request's Claude calls -> llm_calls
     return to_response(answer, resolution, resolved)

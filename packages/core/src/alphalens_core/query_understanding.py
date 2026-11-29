@@ -17,6 +17,7 @@ import anthropic
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from alphalens_core import telemetry
 from alphalens_core.db.models import Company
 from alphalens_core.pricing import cost_usd
 
@@ -79,17 +80,22 @@ def resolve_tickers(
 
     listing = "\n".join(f"{t}: {name}" for t, name in companies.items())
     try:
-        response = client.messages.create(
-            model=model,
-            max_tokens=1024,
-            output_config={
-                "effort": "low",
-                "format": {"type": "json_schema", "schema": _schema(list(companies))},
-            },
-            messages=[
-                {"role": "user", "content": PROMPT.format(companies=listing, question=question)}
-            ],
-        )
+        with telemetry.track("query_understanding", model) as call:
+            response = client.messages.create(
+                model=model,
+                max_tokens=1024,
+                output_config={
+                    "effort": "low",
+                    "format": {"type": "json_schema", "schema": _schema(list(companies))},
+                },
+                messages=[
+                    {
+                        "role": "user",
+                        "content": PROMPT.format(companies=listing, question=question),
+                    }
+                ],
+            )
+            call.done(response)
         text = next(b.text for b in response.content if b.type == "text")
         raw = json.loads(text)["tickers"]
     except (anthropic.APIError, StopIteration, json.JSONDecodeError, KeyError, TypeError):

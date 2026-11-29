@@ -24,6 +24,7 @@ from typing import Any
 
 import anthropic
 
+from alphalens_core import telemetry
 from alphalens_core.agent.tools import (
     TOOL_DEFINITIONS,
     ToolContext,
@@ -176,22 +177,26 @@ def stream_agent(
     tools_allowed = True
 
     while True:
-        with client.messages.stream(
-            model=model,
-            max_tokens=16000,
-            system=system,
-            tools=TOOL_DEFINITIONS,
-            tool_choice={"type": "auto" if tools_allowed else "none"},
-            output_config={"effort": effort},
-            # Caches the growing prefix (system, tools, earlier turns) between iterations.
-            cache_control={"type": "ephemeral"},
-            messages=messages,
-        ) as stream:
+        with (
+            telemetry.track("agent", model) as call,
+            client.messages.stream(
+                model=model,
+                max_tokens=16000,
+                system=system,
+                tools=TOOL_DEFINITIONS,
+                tool_choice={"type": "auto" if tools_allowed else "none"},
+                output_config={"effort": effort},
+                # Caches the growing prefix (system, tools, earlier turns) between turns.
+                cache_control={"type": "ephemeral"},
+                messages=messages,
+            ) as stream,
+        ):
             for event in stream:
                 if event.type == "text":
                     yield TextDelta(event.text)
             # Any: blocks are checked by .type below, like the rest of this module.
             response: Any = stream.get_final_message()
+            call.done(response)
 
         usage = response.usage
         result.input_tokens += usage.input_tokens
