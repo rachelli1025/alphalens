@@ -27,6 +27,7 @@ from typing import Any, Literal
 import anthropic
 import yaml
 
+from alphalens_core import telemetry
 from alphalens_core.agent.loop import AgentResult
 from alphalens_core.agent.tools import V_FINANCIALS_SCHEMA
 from alphalens_core.pricing import cost_usd
@@ -209,18 +210,20 @@ def judge_answer(
         evidence=evidence_text(result),
         answer=result.text,
     )
-    response = client.messages.create(
-        model=model,
-        max_tokens=16000,
-        # Thinking lets the judge recompute numbers before it commits to a verdict;
-        # without it, it listed claims and then concluded in the reason they were fine.
-        thinking={"type": "adaptive"},
-        output_config={
-            "effort": "medium",
-            "format": {"type": "json_schema", "schema": JUDGE_SCHEMA},
-        },
-        messages=[{"role": "user", "content": prompt}],
-    )
+    with telemetry.track("eval_judge", model) as call:
+        response = client.messages.create(
+            model=model,
+            max_tokens=16000,
+            # Thinking lets the judge recompute numbers before it commits to a verdict;
+            # without it, it listed claims and then concluded in the reason they were fine.
+            thinking={"type": "adaptive"},
+            output_config={
+                "effort": "medium",
+                "format": {"type": "json_schema", "schema": JUDGE_SCHEMA},
+            },
+            messages=[{"role": "user", "content": prompt}],
+        )
+        call.done(response)
     text = next(b.text for b in response.content if b.type == "text")
     data = json.loads(text)
     return Verdict(

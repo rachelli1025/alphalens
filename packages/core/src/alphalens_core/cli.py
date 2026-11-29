@@ -14,6 +14,7 @@ uv run alphalens agent "Rank all companies by fiscal 2025 operating margin"
 uv run alphalens eval-agent                     # agent eval with an LLM judge (costs ~$1)
 uv run alphalens eval-extraction --build        # sample clusters, pre-fill labels to review
 uv run alphalens eval-extraction                # score the extractor on reviewed labels
+uv run alphalens costs --days 7                 # Claude spend by purpose (llm_calls)
 """
 
 import argparse
@@ -23,6 +24,7 @@ from pathlib import Path
 
 import anthropic
 
+from alphalens_core import telemetry
 from alphalens_core.answer import Answer, AnswerPart, answer_question
 from alphalens_core.config import REPO_ROOT, get_settings
 from alphalens_core.db.session import get_sync_sessionmaker
@@ -191,6 +193,34 @@ def _ingest_prices(args: argparse.Namespace) -> int:
         for symbol in symbols:
             r = ingest_prices(session, tiingo, symbol, start, end)
             print(f"{r.symbol:<6} {r.bars:>5} days  {r.first} .. {r.last}")
+    return 0
+
+
+def _costs(args: argparse.Namespace) -> int:
+    """Claude spend from llm_calls, by purpose and model."""
+    from sqlalchemy import text
+
+    with get_sync_sessionmaker()() as session:
+        rows = session.execute(
+            text(
+                "SELECT purpose, model, count(*) AS calls, sum(input_tokens) AS input,"
+                " sum(output_tokens) AS output, sum(cache_read_tokens) AS cache_read,"
+                " coalesce(sum(cost_usd), 0) AS cost,"
+                " count(*) FILTER (WHERE NOT ok) AS failed"
+                " FROM llm_calls WHERE created_at > now() - make_interval(days => :days)"
+                " GROUP BY purpose, model ORDER BY cost DESC"
+            ),
+            {"days": args.days},
+        ).all()
+    print(f"Claude calls in the last {args.days} days (list prices)\n")
+    head = ("purpose", "model", "calls", "in", "out", "failed", "cost")
+    print("{:<20} {:<20} {:>7} {:>10} {:>9} {:>7} {:>9}".format(*head))
+    for r in rows:
+        print(
+            f"{r.purpose:<20} {r.model:<20} {r.calls:>7} {r.input:>10,} {r.output:>9,} "
+            f"{r.failed:>7} ${float(r.cost):>8.4f}"
+        )
+    print(f"\nTotal ${sum(float(r.cost) for r in rows):.4f}")
     return 0
 
 
@@ -420,6 +450,19 @@ def _eval_extraction(args: argparse.Namespace) -> int:
     for f in report.failures:
         print(f"  failed: {f}")
     print(f"\n{report.cases} cases · ${report.cost_usd:.4f}")
+    telemetry.record_eval_run(
+        "extraction",
+        path.name,
+        {
+            "cases": report.cases,
+            "event_type_accuracy": round(report.event_type_accuracy, 4),
+            "macro_f1": round(report.macro_f1, 4),
+            "new_info_accuracy": round(report.new_info_accuracy, 4),
+            "sentiment_sign_agreement": round(report.sentiment_sign_agreement, 4),
+        },
+        model=model,
+        cost=report.cost_usd,
+    )
     return 0
 
 
@@ -514,6 +557,21 @@ def _eval_agent(args: argparse.Namespace) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report_to_json(report), indent=2))
     print(f"Answers and notes: {out}")
+    telemetry.record_eval_run(
+        "agent",
+        Path(args.dataset).name,
+        {
+            "cases": len({c.case.id for c in report.cases}),
+            "repeats": report.repeats,
+            "passed": report.pass_count,
+            "runs": len(report.cases),
+            "judge_model": judge_model,
+            "tags": args.tag,
+            **{check: list(report.rate(check)) for check in CHECKS},
+        },
+        model=model,
+        cost=report.agent_cost + report.judge_cost,
+    )
     return 0
 
 
@@ -580,6 +638,17 @@ def _eval_retrieval(args: argparse.Namespace) -> int:
         ranks = [r.results[i].first_relevant_rank for r in reports]
         cells = " ".join(f"{(str(x) if x else '-'):>8}" for x in ranks)
         print(f"{case.id:28} {','.join(case.tags):12} {cells}")
+    telemetry.record_eval_run(
+        "retrieval",
+        Path(args.dataset).name,
+        {
+            "k": args.k,
+            "scope": scope,
+            "cases": len(cases),
+            **{f"{r.mode}_recall": round(r.recall_at_k, 4) for r in reports},
+            **{f"{r.mode}_mrr": round(r.mrr, 4) for r in reports},
+        },
+    )
     return 0
 
 
@@ -628,6 +697,10 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("symbols", nargs="*", help="default: every company in the universe and SPY")
     pr.add_argument("--start", default="2023-01-01", help="first date (default 2023-01-01)")
     pr.set_defaults(func=_ingest_prices)
+
+    co = sub.add_parser("costs", help="Claude spend by purpose and model (llm_calls)")
+    co.add_argument("--days", type=int, default=7)
+    co.set_defaults(func=_costs)
 
     fin = sub.add_parser("ingest-financials", help="load XBRL financial facts for tickers")
     fin.add_argument("tickers", nargs="+")
@@ -693,7 +766,10 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    result: int = args.func(args)
+    try:
+        result: int = args.func(args)
+    finally:
+        telemetry.flush()
     return result
 
 

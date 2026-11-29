@@ -30,6 +30,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from alphalens_core import telemetry
 from alphalens_core.db.models import Company, EventCluster, NewsArticle, NewsEvent
 from alphalens_core.pricing import cost_usd
 
@@ -236,7 +237,9 @@ def parse_message(
 def extract_cluster(
     client: anthropic.Anthropic, model: str, cluster: ClusterInput, companies: dict[str, str]
 ) -> Extraction:
-    message = client.messages.create(**request_params(model, cluster, companies))
+    with telemetry.track("extraction", model) as call:
+        message = client.messages.create(**request_params(model, cluster, companies))
+        call.done(message)
     return parse_message(message, cluster.cluster_id, companies)
 
 
@@ -437,6 +440,7 @@ def ingest_batch(session: Session, client: anthropic.Anthropic, batch_id: str) -
         cluster_id = int(entry.custom_id.removeprefix("cluster-"))
         if entry.result.type == "succeeded":
             succeeded[cluster_id] = entry.result.message
+            telemetry.record_batch_result("extraction", entry.result.message)
         else:
             log.warning("batch %s: cluster %d %s", batch_id, cluster_id, entry.result.type)
             run.failed += 1

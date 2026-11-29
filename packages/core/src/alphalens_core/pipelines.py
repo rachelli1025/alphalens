@@ -67,6 +67,13 @@ def refresh_financials(ticker: str) -> dict[str, Any]:
         return {"ticker": r.ticker, "facts": r.facts, "labelled": r.labelled}
 
 
+def flush_telemetry() -> None:
+    """Write this task's Claude call records (also done at process exit)."""
+    from alphalens_core import telemetry
+
+    telemetry.flush()
+
+
 def summarize(expected: list[str], results: list[dict[str, Any] | None]) -> dict[str, Any]:
     """Validation step: fail the run if any ticker produced no result.
 
@@ -144,6 +151,7 @@ def extract_recent_news() -> dict[str, Any]:
         r = extract_pending(
             session, client, s.extraction_model, limit=LIVE_EXTRACT_LIMIT, since=since
         )
+        flush_telemetry()
         return {
             "clusters": r.clusters,
             "events": r.events,
@@ -187,6 +195,7 @@ def ingest_extraction_batch(batch_id: str) -> dict[str, Any]:
     client = anthropic.Anthropic(api_key=s.anthropic_api_key or None)
     with get_sync_sessionmaker()() as session:
         r = ingest_batch(session, client, batch_id)
+        flush_telemetry()
         return {
             "clusters": r.clusters,
             "events": r.events,
