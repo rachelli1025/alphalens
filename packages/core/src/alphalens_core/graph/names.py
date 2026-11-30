@@ -30,7 +30,7 @@ SUFFIXES = {
 def normalize_name(name: str) -> str:
     """Lowercase, '&' and punctuation removed, leading 'the' and trailing legal
     suffixes dropped. Never returns an empty string for a non-empty name."""
-    text = name.lower().replace("&", " ")
+    text = re.sub(r"['’]s\b", "", name.lower()).replace("&", " ")  # "China's" -> "china"
     text = re.sub(r"[^a-z0-9]+", " ", text).split()
     if text and text[0] == "the" and len(text) > 1:
         text = text[1:]

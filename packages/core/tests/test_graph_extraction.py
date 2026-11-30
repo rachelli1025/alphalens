@@ -97,6 +97,7 @@ OUTPUT = {
         ("Alibaba Group Holding Ltd.", "alibaba"),
         ("Company", "company"),  # never emptied
         ("U.S.", "u s"),
+        ("China's antitrust regulators", "china antitrust regulators"),
     ],
 )
 def test_normalize_name(name: str, expected: str) -> None:

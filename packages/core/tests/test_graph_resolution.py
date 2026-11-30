@@ -43,9 +43,12 @@ def test_candidates_are_word_subsets_or_near_equal_names_of_one_type() -> None:
         node(9, "microsoft azure", company_id=11),  # two tracked companies: never
         node(10, "nvidia cuda x", "product"),
         node(11, "nvidia cuda", "product"),
+        node(12, "usg", "regulator"),
+        node(13, "u s government", "regulator"),
+        node(14, "irs", "regulator"),
     ]
     got = {(a.id, b.id) for a, b in candidate_pairs(nodes)}
-    assert got == {(1, 2), (3, 4), (5, 6), (10, 11)}
+    assert got == {(1, 2), (3, 4), (5, 6), (10, 11), (12, 13)}
 
 
 def test_survivor_prefers_tracked_company_then_degree() -> None:
@@ -192,11 +195,10 @@ def test_resolve_merges_aliases_and_judged_pairs(session: Session) -> None:
             select(GraphEntity.normalized_name).where(GraphEntity.normalized_name.in_(NAMES))
         )
     )
-    assert names == {"u s government", "samsung"}  # both kept by degree
-    gov = session.scalars(
-        select(GraphEntity).where(GraphEntity.normalized_name == "u s government")
-    ).one()
-    assert gov.aliases == ["usg"]
+    # Survivors are the better connected ones; they show the fuller name.
+    assert names == {"usg", "samsung"}
+    gov = session.scalars(select(GraphEntity).where(GraphEntity.normalized_name == "usg")).one()
+    assert (gov.name, gov.aliases) == ("U.S. government", ["u s government"])
     edges = session.execute(
         select(GraphEdge.relation, GraphEdge.chunk_id).where(GraphEdge.target_id == gov.id)
     ).all()
@@ -204,7 +206,7 @@ def test_resolve_merges_aliases_and_judged_pairs(session: Session) -> None:
     samsung = session.scalars(
         select(GraphEntity).where(GraphEntity.normalized_name == "samsung")
     ).one()
-    assert samsung.aliases == ["samsung electronics"]
+    assert (samsung.name, samsung.aliases) == ("Samsung Electronics", ["samsung electronics"])
     relations = set(
         session.scalars(select(GraphEdge.relation).where(GraphEdge.source_id == samsung.id))
     )

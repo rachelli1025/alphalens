@@ -6,9 +6,10 @@ from different chunks such as "USG" / "U.S. government" or "Samsung" / "Samsung
 Electronics". Resolution runs after extraction:
 
 1. Alias matches: one entity's alias is another's normalized name -> merge, no model.
-2. Candidates: same type, and one name's words contain the other's, or the names are
-   very similar. The model decides each candidate pair (most are not duplicates:
-   "California" / "Santa Clara California").
+2. Candidates: same type, and one name's words contain the other's, one is the
+   other's initials ("usg" / "u s government"), or the names are very similar. The
+   model decides each candidate pair (most are not duplicates: "California" /
+   "Santa Clara California").
 3. Merge: edges move to the surviving entity, the other's names become its aliases,
    so later extractions resolve to the survivor directly.
 
@@ -62,9 +63,14 @@ def alias_pairs(nodes: list[Node]) -> list[tuple[Node, Node]]:
     return out
 
 
+def initials(key: str) -> str:
+    return "".join(w[0] for w in key.split())
+
+
 def candidate_pairs(nodes: list[Node]) -> list[tuple[Node, Node]]:
     """Pairs of the same type that might be one entity: one name's words are a subset
-    of the other's ("samsung" / "samsung electronics"), or the names are near-equal."""
+    of the other's ("samsung" / "samsung electronics"), one name is the other's
+    initials ("usg" / "u s government"), or the names are near-equal."""
     by_type: dict[str, list[Node]] = defaultdict(list)
     for n in nodes:
         by_type[n.type].append(n)
@@ -77,7 +83,11 @@ def candidate_pairs(nodes: list[Node]) -> list[tuple[Node, Node]]:
                 if _distinct_companies(a, b):
                     continue
                 subset = words[i] <= words[j] or words[j] <= words[i]
-                if subset or SequenceMatcher(None, a.key, b.key).ratio() >= SIMILARITY:
+                acronym = (len(words[i]) == 1 and a.key == initials(b.key)) or (
+                    len(words[j]) == 1 and b.key == initials(a.key)
+                )
+                similar = SequenceMatcher(None, a.key, b.key).ratio() >= SIMILARITY
+                if subset or acronym or similar:
                     out.append((a, b))
     return out
 
@@ -173,8 +183,8 @@ def merge(session: Session, keep_id: int, gone_id: int) -> None:
     assert gone is not None and keep is not None
     names = [gone.normalized_name, *gone.aliases, *keep.aliases]
     keep.aliases = sorted(set(names) - {keep.normalized_name})
-    if keep.company_id is None and gone.company_id is not None:
-        keep.company_id = gone.company_id
+    if keep.company_id is None and len(gone.name) > len(keep.name):
+        keep.name = gone.name  # show the fuller name: "U.S. government", not "USG"
     session.delete(gone)
     session.flush()
 
