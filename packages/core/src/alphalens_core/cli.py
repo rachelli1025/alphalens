@@ -224,7 +224,7 @@ def _resolve_graph(args: argparse.Namespace) -> int:
     client = (
         None if args.no_model else anthropic.Anthropic(api_key=settings.anthropic_api_key or None)
     )
-    model = args.model or settings.extraction_model
+    model = args.model or settings.graph_resolution_model
     with get_sync_sessionmaker()() as session:
         run = resolve_entities(session, client, model, dry_run=args.dry_run)
     for kind, kept, merged in run.merged or []:
@@ -787,7 +787,7 @@ def main(argv: list[str] | None = None) -> int:
     rg = sub.add_parser("resolve-graph", help="merge duplicate graph entities")
     rg.add_argument("--dry-run", action="store_true", help="show merges, write nothing")
     rg.add_argument("--no-model", action="store_true", help="alias matches only, no API calls")
-    rg.add_argument("--model", help="default EXTRACTION_MODEL")
+    rg.add_argument("--model", help="default GRAPH_RESOLUTION_MODEL")
     rg.set_defaults(func=_resolve_graph)
 
     gs = sub.add_parser("graph-stats", help="knowledge graph counts and top entities")

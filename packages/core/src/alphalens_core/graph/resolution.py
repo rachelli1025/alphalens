@@ -95,10 +95,14 @@ def candidate_pairs(nodes: list[Node]) -> list[tuple[Node, Node]]:
 JUDGE_PROMPT = """\
 These entity names come from the knowledge graph of US company 10-K filings. For each \
 numbered pair, decide whether both names refer to the same real-world entity (the same \
-company, the same product, the same regulator or the same place). A part and the whole \
-are different ("California" vs "Santa Clara, California"; "GeForce" vs "GeForce NOW"); \
-a name with and without a generic word is the same ("GeForce RTX" vs "GeForce RTX \
-GPUs"); an abbreviation and its full name are the same ("USG" vs "U.S. government").
+company, the same product, the same regulator or the same place). Answer same only \
+when you are sure.
+- Same: a name with and without a generic word ("GeForce RTX" vs "GeForce RTX GPUs"), \
+an abbreviation and its full name ("USG" vs "U.S. government").
+- Different: a part and the whole ("California" vs "Santa Clara, California"); two \
+products that share a brand word ("NVLink" vs "NVLink Fusion", "Chrome" browser vs \
+"Chrome operating system", "GeForce" vs "GeForce NOW", "H20" vs "H200"); a company and \
+its segment or product line.
 
 {pairs}
 """
