@@ -7,6 +7,9 @@ uv run alphalens ingest-financials AAPL MSFT    # XBRL facts -> financial_facts 
 uv run alphalens ingest-news --days 7           # Finnhub news -> news_articles
 uv run alphalens cluster-news --dry-run --show-pairs 5   # embed, then preview clusters
 uv run alphalens extract-news --limit 20 --show # LLM events for the newest clusters
+uv run alphalens extract-graph NVDA --limit 5 --show  # knowledge graph from 10-K text
+uv run alphalens resolve-graph --dry-run        # duplicate entities the model would merge
+uv run alphalens graph-stats                    # entities, relations, most connected
 uv run alphalens ingest-prices                  # Tiingo daily bars for the universe + SPY
 uv run alphalens eval-retrieval                 # Recall@8 / MRR for hybrid, vector, keyword
 uv run alphalens eval-retrieval --check-labels  # verify golden-set phrases exist (no API calls)
@@ -175,6 +178,85 @@ def _extract_news(args: argparse.Namespace) -> int:
         f"\nExtracted {run.clusters} clusters -> {run.events} company events "
         f"({run.failed} failed, will retry) · {model} · ${run.cost_usd:.4f}"
     )
+    return 0
+
+
+def _extract_graph(args: argparse.Namespace) -> int:
+    from alphalens_core.graph.extraction import ChunkInput, GraphExtractionResult, extract_graph
+
+    settings = get_settings()
+    client = anthropic.Anthropic(api_key=settings.anthropic_api_key or None)
+    model = args.model or settings.extraction_model
+
+    def show(chunk: ChunkInput, result: GraphExtractionResult) -> None:
+        if not args.show:
+            return
+        print(f"\n{chunk.header}  (chunk {chunk.chunk_id})")
+        for r in result.relations:
+            print(f"  {r.source.name} -{r.relation}-> {r.target.name}  [{r.confidence:.2f}]")
+            print(f'      "{r.evidence[:150]}"')
+        for d in result.dropped:
+            print(f"  dropped: {d}")
+
+    with get_sync_sessionmaker()() as session:
+        run = extract_graph(
+            session,
+            client,
+            model,
+            tickers=args.tickers or None,
+            limit=args.limit,
+            redo=args.redo,
+            workers=args.workers,
+            on_result=show,
+        )
+    print(
+        f"\nProcessed {run.chunks} chunks -> {run.edges} edges, {run.dropped} relations "
+        f"dropped, {run.pruned} unused entities removed ({run.failed} failed, will retry)"
+        f" · {model} · ${run.cost_usd:.4f}"
+    )
+    return 0
+
+
+def _resolve_graph(args: argparse.Namespace) -> int:
+    from alphalens_core.graph.resolution import resolve_entities
+
+    settings = get_settings()
+    client = (
+        None if args.no_model else anthropic.Anthropic(api_key=settings.anthropic_api_key or None)
+    )
+    model = args.model or settings.graph_resolution_model
+    with get_sync_sessionmaker()() as session:
+        run = resolve_entities(session, client, model, dry_run=args.dry_run)
+    for kind, kept, merged in run.merged or []:
+        print(f"  ({kind}) {merged!r} -> {kept!r}")
+    verb = "would merge" if args.dry_run else "merged"
+    print(
+        f"\n{verb} {run.alias_merges} by alias, {run.model_merges} of {run.candidates} "
+        f"candidate pairs by {model if client else 'no model'}"
+    )
+    return 0
+
+
+def _graph_stats(args: argparse.Namespace) -> int:
+    from sqlalchemy import text
+
+    with get_sync_sessionmaker()() as session:
+        q = lambda sql: session.execute(text(sql)).all()  # noqa: E731
+        print("Entities by type")
+        for r in q("SELECT type, count(*) n FROM graph_entities GROUP BY 1 ORDER BY 2 DESC"):
+            print(f"  {r.type:<12} {r.n:>6}")
+        print("\nEdges by relation")
+        for r in q("SELECT relation, count(*) n FROM graph_edges GROUP BY 1 ORDER BY 2 DESC"):
+            print(f"  {r.relation:<14} {r.n:>6}")
+        print(f"\nMost connected (distinct neighbours, top {args.top})")
+        rows = q(
+            "SELECT e.name, e.type, count(DISTINCT n.other) AS degree FROM graph_entities e"
+            " JOIN (SELECT source_id AS id, target_id AS other FROM graph_edges"
+            "       UNION ALL SELECT target_id, source_id FROM graph_edges) n ON n.id = e.id"
+            f" GROUP BY e.id ORDER BY degree DESC LIMIT {int(args.top)}"
+        )
+        for r in rows:
+            print(f"  {r.degree:>4}  {r.name} ({r.type})")
     return 0
 
 
@@ -692,6 +774,25 @@ def main(argv: list[str] | None = None) -> int:
     ex.add_argument("--show", action="store_true", help="print each extraction")
     ex.add_argument("--random", action="store_true", help="random pending clusters (spot check)")
     ex.set_defaults(func=_extract_news)
+
+    gx = sub.add_parser("extract-graph", help="knowledge graph from 10-K Items 1, 1A, 7")
+    gx.add_argument("tickers", nargs="*", help="default: every company")
+    gx.add_argument("--limit", type=int, help="only the first N pending chunks")
+    gx.add_argument("--workers", type=int, default=8, help="parallel model calls")
+    gx.add_argument("--model", help="default EXTRACTION_MODEL")
+    gx.add_argument("--redo", action="store_true", help="re-extract processed chunks too")
+    gx.add_argument("--show", action="store_true", help="print each chunk's relations")
+    gx.set_defaults(func=_extract_graph)
+
+    rg = sub.add_parser("resolve-graph", help="merge duplicate graph entities")
+    rg.add_argument("--dry-run", action="store_true", help="show merges, write nothing")
+    rg.add_argument("--no-model", action="store_true", help="alias matches only, no API calls")
+    rg.add_argument("--model", help="default GRAPH_RESOLUTION_MODEL")
+    rg.set_defaults(func=_resolve_graph)
+
+    gs = sub.add_parser("graph-stats", help="knowledge graph counts and top entities")
+    gs.add_argument("--top", type=int, default=20)
+    gs.set_defaults(func=_graph_stats)
 
     pr = sub.add_parser("ingest-prices", help="daily prices from Tiingo (universe + SPY)")
     pr.add_argument("symbols", nargs="*", help="default: every company in the universe and SPY")

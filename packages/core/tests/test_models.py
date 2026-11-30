@@ -19,6 +19,9 @@ def test_expected_tables_registered() -> None:
         "prices_daily",
         "llm_calls",
         "eval_runs",
+        "graph_entities",
+        "graph_edges",
+        "graph_extractions",
     } <= set(Base.metadata.tables)
 
 
