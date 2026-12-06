@@ -362,3 +362,91 @@ class EvalRun(Base):
     )
 
     __table_args__ = (Index("ix_eval_runs_suite_created_at", "suite", "created_at"),)
+
+
+# ---------- knowledge graph (DESIGN.md §8.2) ----------
+
+
+class GraphEntity(TimestampMixin, Base):
+    """A company, product, regulator or geography named in a filing.
+
+    `normalized_name` (lowercase, no punctuation or legal suffixes) is what extraction
+    output is matched on, so "NVIDIA Corporation" and "Nvidia" become one entity.
+    `company_id` links entities that are tracked companies to `companies`.
+    """
+
+    __tablename__ = "graph_entities"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)  # display name
+    normalized_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    type: Mapped[str] = mapped_column(String(16), nullable=False)  # company | product | ...
+    company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id"))
+    aliases: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, default=list, server_default="{}"
+    )
+
+    __table_args__ = (
+        UniqueConstraint("type", "normalized_name", name="uq_graph_entities_type_name"),
+        # Fuzzy name lookup for search_graph ("Taiwan Semi" -> Taiwan Semiconductor).
+        Index(
+            "ix_graph_entities_name_trgm",
+            "normalized_name",
+            postgresql_using="gin",
+            postgresql_ops={"normalized_name": "gin_trgm_ops"},
+        ),
+        Index("ix_graph_entities_company", "company_id"),
+    )
+
+
+class GraphEdge(Base):
+    """One relation stated in one chunk: source -relation-> target, with the quote.
+
+    The same relation stated in two chunks is two rows, so every edge can be cited
+    and its support counted. Re-extraction upserts on the unique key.
+    """
+
+    __tablename__ = "graph_edges"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    source_id: Mapped[int] = mapped_column(
+        ForeignKey("graph_entities.id", ondelete="CASCADE"), nullable=False
+    )
+    target_id: Mapped[int] = mapped_column(
+        ForeignKey("graph_entities.id", ondelete="CASCADE"), nullable=False
+    )
+    relation: Mapped[str] = mapped_column(String(24), nullable=False)  # supplier_of, ...
+    chunk_id: Mapped[int] = mapped_column(
+        ForeignKey("chunks.id", ondelete="CASCADE"), nullable=False
+    )
+    evidence: Mapped[str] = mapped_column(Text, nullable=False)  # quote from the chunk
+    confidence: Mapped[float] = mapped_column(Numeric(4, 3), nullable=False)  # 0 .. 1
+    model: Mapped[str] = mapped_column(String(64), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    extracted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source_id", "target_id", "relation", "chunk_id", name="uq_graph_edges_key"
+        ),
+        CheckConstraint("source_id <> target_id", name="not_self"),
+        Index("ix_graph_edges_source", "source_id", "relation"),
+        Index("ix_graph_edges_target", "target_id", "relation"),
+        Index("ix_graph_edges_chunk", "chunk_id"),
+    )
+
+
+class GraphExtraction(Base):
+    """Which chunks graph extraction has processed, including ones with no relations
+    (otherwise those would be sent to the model again on every run)."""
+
+    __tablename__ = "graph_extractions"
+
+    chunk_id: Mapped[int] = mapped_column(
+        ForeignKey("chunks.id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(64), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    entity_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    edge_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    extracted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

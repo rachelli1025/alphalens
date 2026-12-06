@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Draft v1.1 |
-| **Last updated** | 2026-11-25 |
+| **Status** | Draft v1.2 |
+| **Last updated** | 2026-12-06 (v1.2: relationship data plan, event impact analysis §8.3, delivery status) |
 | **Scope** | MVP (v1) |
 | **Decision records** | [docs/adr/](adr/) |
 
@@ -53,9 +53,12 @@ Targets are initial guesses and will be re-set after the first baseline eval.
 | F5 | Watchlist | Followed companies; the home page shows their latest events |
 | F6 | Auth & tenancy | Per-user conversations and watchlists |
 | F7 | Admin | Eval trends, LLM cost, pipeline status |
+| F8 | Impact Analysis (v1.2 extension, §8.3) | For a news or macro event, the companies it may affect through supply-chain, competitor and ownership links, with the path, the filing evidence for each link, and how similar past events moved prices |
 
 ### 2.2 Universe
-v1 covers the S&P 100 and five years of 10-K, 10-Q, and 8-K filings. Expansion to the S&P 500 comes after the pipelines are stable.
+v1 covers the S&P 100 and five years of 10-K, 10-Q, and 8-K filings. Expansion to the S&P 500 comes after the pipelines are stable. As of 2026-12-06, 11 companies are loaded (10-K only).
+
+The knowledge graph reaches beyond the universe: every SEC registrant is a known company (§5), and foreign suppliers such as TSMC and ASML enter through their 20-F. Companies outside the universe appear as graph nodes and in impact paths, without news or signal coverage.
 
 ### 2.3 Future (v2+)
 Daily email brief, alerts (sentiment shock or new 8-K), year-over-year 10-K diff, earnings call transcripts.
@@ -173,13 +176,27 @@ Daily email brief, alerts (sentiment shock or new 8-K), year-over-year 10-K diff
 
 | Data | Source | Notes |
 |---|---|---|
-| 10-K / 10-Q / 8-K | SEC EDGAR (submissions API, Archives) | Free; 10 req/s limit; a descriptive User-Agent is required |
+| Company reference (ticker, CIK) | SEC `company_tickers.json` | Free. The whole file is loaded into `companies` (about 10k registrants, `in_universe = false` except the tracked set), so graph entity resolution can map any US-listed name to a ticker and CIK. Today it is read only to look up tracked tickers |
+| 10-K / 10-Q / 8-K | SEC EDGAR (submissions API, Archives) | Free; 10 req/s limit; a descriptive User-Agent is required. Only 10-K is ingested so far |
+| 20-F | SEC EDGAR | Annual reports of foreign private issuers (TSMC, ASML, …). Source of graph edges for non-US suppliers (§8.2) |
+| 13F-HR | SEC EDGAR | Quarterly US-listed equity holdings of managers with over $100M in 13(f) securities (e.g. Berkshire Hathaway). Which universe companies file one is checked per company. Structured data (no LLM); source of `owns` edges. Holdings are listed by CUSIP, mapped to tickers with OpenFIGI (free). Private holdings (venture arms such as GV) are not covered |
 | Financials | SEC XBRL `companyfacts` API | Free |
-| News | Finnhub company news | Free tier; Polygon/Massive news can be added later |
-| Material events | 8-K filings | Free; the highest-quality event source |
+| News | Finnhub company news | In use. Free tier; ticker-tagged. Massive news can be added later |
+| Macro and geopolitical events | GDELT 2.0 events and GKG | Free, no key, 15-minute updates, global, with locations and themes. Covers events company news misses: earthquakes, sanctions, strikes, export controls (§8.3) |
+| Material events | 8-K filings | Free; the highest-quality company event source. Also adds contract and partnership edges between 10-Ks |
 | Social (v2) | Reddit API | Deferred |
-| Prices | Polygon/Massive EOD or Tiingo | yfinance is used only in development |
+| Prices | Tiingo EOD | In use (`prices_eod`). Decided: stays on Tiingo; yfinance is not used (unofficial, unstable) |
 | Benchmark | SPY daily | Used for abnormal returns |
+| Graph eval ground truth | Third-party supplier/customer data extracted from 10-Ks, with sec.gov links | Used only to measure extraction precision and recall (§13), never as graph input |
+
+**Why build the relationship data rather than buy it:** commercial supply-chain data (Bloomberg SPLC, FactSet Revere) has wider coverage and revenue weights for most links, but it is paid, not available to this project, and its licences forbid use in a public product. The portfolio value of this project is building that data with LLM extraction and proving its quality. The gaps of free data and how each is covered:
+
+| Commercial data has | Gap in SEC data | Mitigation |
+|---|---|---|
+| Revenue share on most links | Only customers above ~10% of revenue are disclosed | Store `revenue_pct` when stated; otherwise a default weight by relation type (§8.3) |
+| Plant locations | 10-Ks give regions, not sites | Extract Item 2 (Properties) into `has_facility_in` edges |
+| Non-US companies (Samsung, SK Hynix) | Not SEC filers | Edges stated about them in US filers' and 20-F filers' reports (reverse links) |
+| Ownership | Not in 10-K | 13F holdings |
 
 ---
 
@@ -207,6 +224,10 @@ Daily email brief, alerts (sentiment shock or new 8-K), year-over-year 10-K diff
 | `prices_eod` | Weekdays 17:30 | `fetch_ohlcv` → `validate` → `upsert` |
 | `news_ingest` | Every 5 min; `max_active_runs=1`; `catchup=False` | `fetch_news` → `dedup_cluster` → `llm_extract` |
 | `sentiment_signals` | Asset-scheduled on `prices_daily` | `aggregate_sentiment` → [`event_study`, `compute_ic`, `backtest`] |
+| `sec_reference_weekly` | Sundays 06:00 | `fetch_company_tickers` → `upsert_companies` (all registrants, `in_universe` untouched) |
+| `graph_build` | Asset-scheduled on `chunks` | `extract_graph` (new 10-K/20-F/8-K chunks, Batch API) → `resolve_graph` → `validate` |
+| `sec_13f_quarterly` | 15 Feb/May/Aug/Nov | `fetch_13f` (filers in the universe) → `map_cusips` → `upsert_owns_edges` |
+| `gdelt_ingest` | Every 15 min; `catchup=False` | `fetch_events` → `filter_themes_and_places` → `link_entities` (§8.3) |
 | `nightly_eval` | Daily 02:00 | [`retrieval_eval`, `sql_eval`, `extraction_eval`] → `write_eval_run` → `alert_on_regression` |
 | `news_backfill` | Manual; params `start`, `end` | `fetch_history` → `submit_batch` → deferrable wait → `ingest_results` |
 
@@ -326,6 +347,105 @@ Repeated questions are common (example prompts, popular tickers, retries), and o
 
 Semantic caching (embedding similarity between questions) is deferred: a near-match can return an answer to a subtly different question, and the retrieval eval should first show where it is safe.
 
+### 8.2 Graph RAG (company knowledge graph)
+Vector and BM25 retrieval answer questions about one passage. They miss questions whose answer is a set of relationships spread across filings: "which of our companies depend on TSMC?", "who does NVIDIA name as competitors, and which of them are in the universe?", "what links Microsoft and OpenAI?". These need entities and the edges between them. See [ADR-0006](adr/0006-graph-in-postgres.md).
+
+**Build (offline, per filing):**
+```
+10-K chunks from Items 1, 1A, 7 (business, risk factors, MD&A)      [built]
+ + 10-K Item 2 (properties)                                          [planned]
+ + 20-F chunks from Items 3.D, 4, 5 (risk factors, the company,
+   operating review)                                                 [planned]
+ + 8-K Items 1.01 and 8.01 (material agreements, other events)       [planned]
+ → LLM extraction (Haiku 5.5, structured output), one call per chunk:
+     entities  {name, type}
+     relations {source, relation, target, evidence quote,
+                revenue_pct?}                                        [revenue_pct planned]
+ → entity resolution at write time: tracked companies by ticker; any other SEC
+   registrant by name or ticker against the full companies table [planned]; others by normalized
+   name (case, punctuation, legal suffixes; products also drop the maker's brand and
+   words such as "platform") or by an alias the text gives ("..., or TSMC")
+ → upsert graph_entities, graph_edges (one edge row per chunk that states it)
+ → resolve-graph, after extraction: merge entities whose alias is another's name;
+   pairs of one type whose names contain each other or are near-equal go to the
+   model in batches ("USG" / "U.S. government": same; "California" / "Santa Clara,
+   California": different). Merged names become aliases of the survivor.
+```
+
+| Entity type | Examples |
+|---|---|
+| `company` | Taiwan Semiconductor, OpenAI, AMD |
+| `product` | iPhone, H100, Azure |
+| `regulator` | FTC, European Commission |
+| `geography` | China, Taiwan |
+
+| Relation | Meaning (source → target) |
+|---|---|
+| `supplier_of` | source supplies target |
+| `customer_of` | source buys from target. Stored reversed as `supplier_of`, so one edge answers both directions |
+| `competitor_of` | source names target as a competitor |
+| `partner_of` | alliance, joint venture, investment |
+| `produces` | company makes or sells a product |
+| `depends_on` | a material dependency that is not a plain supply contract (a platform, a license, a single region) |
+| `regulated_by` | subject to a regulator or a proceeding by it |
+| `operates_in` | material operations or revenue in a geography |
+| `has_facility_in` | planned: a plant, fab or data center in a geography, from Item 2 (Properties). Finer than `operates_in`; what a regional disruption hits first (§8.3) |
+| `owns` | planned: holds shares of target. From 13F, not the LLM; the edge cites the 13F accession number and stores shares, value and the 13F period |
+
+**Edge attributes (planned):**
+- `revenue_pct`: on `supplier_of`, the share of the supplier's revenue that comes from the customer, only when the text states it ("Apple accounted for 25% of our net revenue"). Extracted with the relation; the number must appear in the evidence quote. NULL otherwise, which is most edges.
+- `filed_at`: the filing date of the source, denormalized from the chunk, so queries can prefer the newest statement of an edge and drop ones no longer repeated.
+
+Relations are checked before they are stored: the evidence quote must appear in the chunk, and the entity types must fit the relation (`produces` needs a product target). Relations come only from the filer's own text: a 10-K states its filer's view, so every edge keeps `chunk_id` and the quoted evidence. No edge exists without a source passage, which keeps the §1.1 citation goal; `owns` edges cite their 13F filing instead of a chunk. Symmetric relations (`competitor_of`, `partner_of`) are stored as stated and read in both directions.
+
+**Status (2026-12-06):** tables, 10-K extraction and entity resolution are built (branch `feat/graph-rag`). `search_graph` is not built yet.
+
+**Query (agent tool `search_graph`):**
+1. Resolve the entity names in the call to `graph_entities` (normalized name, then aliases, then trigram similarity).
+2. Expand up to 2 hops with a recursive CTE, filtered by relation types if given.
+3. Return edges grouped by relation, each with its evidence passage as a `search_result` block, so the answer cites the filing text that states the edge.
+
+**Not in v1:** community detection and community summaries (the Microsoft GraphRAG "global search"). At 11–100 companies, traversal plus the agent's own synthesis covers the questions above. Revisit if the graph-question eval shows global questions failing.
+
+**Cost:** Items 1, 1A and 7 of the current 11 10-Ks are about 690 chunks and 0.5M tokens, so one full build on Haiku 5.5 is about $0.30 (half that through the Batch API). A new filing re-extracts only its own chunks; `prompt_version` is stored so a prompt change can rebuild the graph.
+
+### 8.3 Event impact analysis (v1.2 extension, planned)
+Plain RAG answers "TSMC paused some fabs after an earthquake". This feature answers "which companies could that affect, through which links, and how did prices move after similar events", with a path for each company and a citation for every link.
+
+**Example.** GDELT reports an earthquake in Taiwan; Finnhub reports TSMC pausing fabs.
+```
+(event: Taiwan earthquake) ─affects─► (geography: Taiwan)
+  Taiwan ◄─has_facility_in─ TSMC                         link: GDELT location + TSMC 20-F Item 4
+  TSMC ─supplier_of─► Apple, Nvidia, AMD                 hop 1: customers, negative
+  TSMC ─competitor_of─ Samsung, Intel                    hop 1: competitors, possibly positive
+  Nvidia ─supplier_of─► Microsoft, Meta                  hop 2: GPU supply, weaker
+Analog: past "TSMC production disruption" events, CAR[0,+3] per company (§7.4)
+```
+
+**Pipeline:**
+1. **Events in.** Company events from `news_events` (Finnhub) and 8-K; macro events from GDELT, kept only when the theme is on an allow-list (natural disaster, sanction, export control, strike, conflict, outage) and the location or actor matches a graph entity.
+2. **Link the event to entities.** A company event is already linked by `company_id`. A macro event is linked to geography and company entities by location and actor names through the §8.2 resolver; an LLM call confirms each link and quotes the text that supports it. Links go to `event_links`.
+3. **Propagate over the graph.** From each linked entity, expand up to 2 hops over `has_facility_in`, `operates_in`, `supplier_of`, `depends_on`, `competitor_of` and `owns`. Each relation has a fixed direction and sign of impact:
+
+| Relation crossed | Impact flows | Sign |
+|---|---|---|
+| `has_facility_in`, `operates_in` | geography → company | same as the event |
+| `supplier_of` | supplier → customer (supply shock); customer → supplier (demand shock) | same |
+| `depends_on` | dependency → dependent | same |
+| `competitor_of` | company → competitor | opposite, low weight (substitution is uncertain) |
+| `owns` | held company → owner, scaled by the stake's share of the owner's assets | same. Never owner → held company: a drop in the owner's share price does not change the held company's business |
+
+   Weight of a link = `revenue_pct` when stated, otherwise a default per relation (to be calibrated on the impact eval). Path weight = product along the path; paths below a threshold are dropped. Only companies with a ticker are scored.
+4. **Historical analogs.** For each scored company, the event study (§7.4) gives average CAR[0,+3] and CAR[0,+20] after past events of the same type for that company, and for companies reached through the same relation. Requires W5.
+5. **Answer.** The agent tool `analyze_event_impact` returns the paths with each link's evidence, and the analog statistics. The answer separates three things and labels them: documented links (cited), inferred impact (direction and path weight, not a forecast), and historical averages (with sample size).
+
+**Scope rules:**
+- No documented path, no answer. "Google fell x% today; how does that affect the sushi industry?" finds no link in the graph and gets that answer, with the reason; the agent does not build a speculative chain through general macro effects.
+- No price forecasts. Analog figures are labelled historical averages, with sample size and t-stat.
+- The direction rules above are applied in code, not left to the model.
+
+**Not in scope:** intraday reaction, private-company links beyond what filers state, and impact paths longer than 2 hops.
+
 ---
 
 ## 9. Research agent
@@ -336,9 +456,13 @@ Semantic caching (embedding similarity between questions) is deferred: a near-ma
 | `search_filings(query, tickers?, form_types?, date_range?, sections?)` | Qualitative questions, through hybrid RAG |
 | `query_financials(sql)` | Quantitative questions, through guarded text-to-SQL. The agent writes the SQL itself from the view schema in the tool description (no second model call); guard errors go back to it as error results to fix |
 | `search_news_events(tickers, date_range, event_types?, min_abs_sentiment?)` | News and events |
+| `search_graph(entities, relations?, hops?)` | Relationships between companies, products, regulators and regions, with the filing passage that states each one (§8.2) |
 | `get_sentiment_series(ticker, date_range)` | Sentiment trend |
 | `get_price_series(ticker, date_range)` | Prices |
 | `get_signal_stats(ticker?, event_type?)` | Historical reaction to similar events |
+| `analyze_event_impact(event_id? \| description?)` | Planned (§8.3): companies reachable from an event through the graph, with paths, link evidence and historical analogs |
+
+Built so far: `search_filings`, `query_financials`, `search_news_events`.
 
 ### 9.2 Text-to-SQL guard
 1. The model sees only the schemas of allow-listed views.
@@ -363,6 +487,7 @@ Semantic caching (embedding similarity between questions) is deferred: a near-ma
 ```sql
 -- reference
 companies(id, ticker UNIQUE, cik UNIQUE, name, sector, industry, in_universe)
+          -- planned: all SEC registrants, in_universe = true only for the tracked set
 
 -- filings
 filings(id, company_id, accession_no UNIQUE, form_type, filed_at,
@@ -394,6 +519,25 @@ event_clusters(id, first_seen_at, canonical_article_id, article_count)
 news_events(id, cluster_id, company_id, event_type, sentiment, confidence,
             magnitude, is_new_information, relevance, summary, rationale,
             model, prompt_version, extracted_at, effective_trade_date)
+-- knowledge graph (§8.2)
+graph_entities(id, name, normalized_name, type, company_id NULL, aliases TEXT[],
+               UNIQUE(type, normalized_name))
+graph_edges(id, source_id, target_id, relation, chunk_id, evidence, confidence,
+            model, prompt_version, extracted_at,
+            UNIQUE(source_id, target_id, relation, chunk_id))
+graph_extractions(chunk_id PRIMARY KEY, model, prompt_version, extracted_at)
+            -- which chunks were processed, including those with no relations
+-- planned (v1.2):
+--   graph_edges + revenue_pct NUMERIC NULL, filed_at DATE,
+--                 source_accession_no NULL, attributes JSONB  -- 13F: shares, value_usd, period
+--   graph_edges.chunk_id becomes NULL-able; CHECK (chunk_id IS NOT NULL OR source_accession_no IS NOT NULL)
+macro_events(id, source, source_event_id UNIQUE, occurred_at, theme, title,
+             locations TEXT[], actors TEXT[], tone, url, fetched_at)   -- GDELT (§8.3)
+event_links(id, event_kind, event_id, entity_id, link_type, evidence,
+            model, prompt_version, created_at,
+            UNIQUE(event_kind, event_id, entity_id))
+            -- event_kind: news_event | macro_event | filing (8-K)
+
 sentiment_daily(company_id, trade_date, score, event_count,
                 PRIMARY KEY (company_id, trade_date))
 signal_results(id, run_id, signal_name, params jsonb, metric, value, computed_at)
@@ -473,6 +617,8 @@ No accounts yet, so `user_id` is NULL and everyone with the access key shares th
 | Answer | Same set, with reference answers | Faithfulness (LLM judge), citation precision |
 | Text-to-SQL | ~50 (question → expected result) | Execution accuracy |
 | Extraction | ~200 hand-labelled articles | `event_type` macro-F1; sentiment correlation with labels |
+| Graph | Sampled edges; relationship questions in the agent set (tag `graph`); external supplier/customer data for the same companies (§5) | Edge precision (does the evidence state the edge, LLM judge); **edge recall and precision against the external set**, per relation; `revenue_pct` exact match; agent pass rate on `graph` cases with and without `search_graph`. |
+| Impact (§8.3) | ~20 past events with the companies they hit, labelled from news after the fact (e.g. a fab outage, an export-control rule) | Recall of affected companies in the top 10; precision of the sign; path validity (every link cited). Plus `scope` cases with no documented path, which must be declined |
 | Signal | — | IC, t-stat, net Sharpe (reported, not gated) |
 
 - **CI gate**: a small eval subset runs on every PR. A retrieval Recall@8 drop of more than 5 points fails the build.
@@ -529,15 +675,21 @@ alphalens/
 
 The approach is a walking skeleton first: one thin end-to-end slice, deployed in week 1, followed by one vertical slice per week.
 
-| Week | Deliverable |
-|---|---|
-| W1 | **Walking skeleton, deployed.** Monorepo, docker-compose (with Airflow), CI/CD, first migration. One company and one 10-K go through ingest → chunk → embed → retrieve → Claude answer → UI. |
-| W2 | Retrieval quality: section-aware chunking, hybrid search, rerank, retrieval eval baseline. S&P 100 filings and XBRL ingestion. |
-| W3 | Agent: tools, guarded text-to-SQL, SSE streaming, citations panel. |
-| W4 | News: `news_ingest`, `prices_eod`, `news_backfill`; extraction eval. |
-| W5 | Signals: `sentiment_signals`, arq on-demand backtests; Company and Signals pages. |
-| W6 | Auth, watchlist, feed, admin; `nightly_eval`; CI eval gate. |
-| W7 | Hardening: observability, quotas, load test, Terraform (stage 2), README and demo. |
+| Week | Deliverable | Status (2026-12-06) |
+|---|---|---|
+| W1 | **Walking skeleton, deployed.** Monorepo, docker-compose (with Airflow), CI/CD, first migration. One company and one 10-K go through ingest → chunk → embed → retrieve → Claude answer → UI. | Done |
+| W2 | Retrieval quality: section-aware chunking, hybrid search, rerank, retrieval eval baseline. S&P 100 filings and XBRL ingestion. | Done for 11 companies (rerank Recall@8 1.00, MRR 0.90). S&P 100 and 10-Q/8-K not loaded |
+| W3 | Agent: tools, guarded text-to-SQL, SSE streaming, citations panel. | Done; conversations with history added |
+| W4 | News: `news_ingest`, `prices_eod`, `news_backfill`; extraction eval. | Done (macro-F1 0.80); Airflow deployed on Railway |
+| W5 | Signals: `sentiment_signals`, arq on-demand backtests; Company and Signals pages. | Not started |
+| W6 | LLM telemetry; **Graph RAG (§8.2), added 2026-11-29**; auth, watchlist, feed, admin; `nightly_eval`; CI eval gate. | Telemetry and eval history done. Graph: extraction and resolution done, `search_graph` to do. Auth, watchlist, feed, admin, `nightly_eval`, CI eval gate to do |
+| W7 | Hardening: observability, quotas, load test, Terraform (stage 2), README and demo. | Not started |
+| W8 | **Graph completion.** `search_graph` tool; full `company_tickers.json` reference load (`sec_reference_weekly`) and resolver against it; `revenue_pct` and `filed_at` on edges; graph eval with external ground truth (recall, precision); universe to S&P 100; `graph_build` DAG. Added 2026-12-06. | Planned |
+| W9 | **Graph sources.** 20-F parsing (Items 3.D, 4, 5) for foreign suppliers; 10-K Item 2 → `has_facility_in`; 8-K Items 1.01/8.01 ingestion and extraction; 13F → `owns` edges (`sec_13f_quarterly`, OpenFIGI CUSIP mapping). | Planned |
+| W10 | **Events.** `gdelt_ingest` with theme and place filters; `macro_events`, `event_links`; LLM-confirmed event-to-entity linking. | Planned |
+| W11 | **Impact analysis (F8, §8.3).** Propagation with direction rules and weights; historical analogs from the W5 event study; `analyze_event_impact` tool; impact eval and `scope` cases; Impact view in the UI. Depends on W5 and W8–W10. | Planned |
+
+Order of the remaining work: W5 (signals) before W11, since analogs need the event study; W8 is the cheapest step with the largest gain (graph becomes queryable and links to tickers); W6 product features (auth, feed, admin) and W7 hardening can run alongside W8–W10.
 
 ---
 
@@ -550,10 +702,13 @@ Defaults are in bold and will be used unless changed.
 | D1 | Extraction model | Opus 5.5 ($4 / $20 per MTok) · Haiku 5.5 ($0.10 / $0.50 per MTok) | **Decided: Haiku 5.5** (cost). Agent/chat stays on Opus 5.5 |
 | D2 | Agent hosting | Self-hosted loop · Managed Agents (beta; billed per session runtime on top of tokens) | **Self-hosted loop** |
 | D3 | Deployment | Stage 1 PaaS · Stage 2 AWS | **Stage 1 first, then Terraform in W7** |
-| D4 | News sources | Finnhub · Polygon/Massive · Reddit | **Finnhub + 8-K; Reddit in v2** |
+| D4 | News sources | Finnhub · Polygon/Massive · GDELT · Reddit | **Finnhub + 8-K for company events; GDELT for macro events (§8.3); Reddit in v2** |
 | D5 | Auth | Clerk · NextAuth | **Clerk** |
 | D6 | Embeddings | Voyage (paid) · bge (local, free) | **Voyage `voyage-finance-2`** |
 | D7 | Answer and agent model | Opus 5.5 ($4 / $20 per MTok, about $0.08 per answer) · Haiku 5.5 ($0.10 / $0.50, about $0.002) | **Decided for now: Haiku 5.5** (cost during development). Configurable via `ANSWER_MODEL` and `ANSWER_EFFORT`. Re-decide with the §13 answer eval: keep Haiku if it meets the faithfulness target, otherwise move to Sonnet 5.5 or Opus 5.5. The W3 agent also runs on Haiku 5.5 during development (`AGENT_MODEL`); the agent eval decides between Haiku, Sonnet 5.5 and Opus 5.5 |
+| D8 | Relationship data | Self-extracted from SEC filings · Bloomberg SPLC / FactSet Revere | **Decided: self-extracted** (10-K, 20-F, 8-K, 13F). No commercial data is available; eval ground truth comes from free third-party 10-K extractions (§5, §13) |
+| D9 | Prices | Tiingo · yfinance · Massive | **Decided: Tiingo** (in use). Massive only if intraday or wider coverage is needed |
+| D10 | Default link weights when `revenue_pct` is unknown (§8.3) | Fixed per relation · learned from the impact eval | **Fixed per relation first**, then calibrated on the impact eval |
 
 ---
 
@@ -566,4 +721,9 @@ Defaults are in bold and will be used unless changed.
 | Free news coverage is thin | Weak signal | Use 8-K as the primary event source; report coverage alongside results |
 | Look-ahead bias | Inflated backtest | `effective_trade_date`; point-in-time tests in CI |
 | LLM cost overrun during backfill | Budget | Batch API; per-DAG token budget; `llm_calls` alerts |
+| Wrong or duplicated graph entities ("TSMC" vs "Taiwan Semiconductor") | Missed or false relationships | Normalization and aliases; edge evidence shown with every answer; edge-precision eval |
 | Prompt injection via news | Corrupted events | Data-only prompting; strict schema; extraction eval includes adversarial samples |
+| Spurious or overreaching impact chains | Confident but wrong answers | Every link cited; direction rules in code; 2-hop cap and weight threshold; decline when no documented path; impact eval with `scope` cases |
+| Sparse `revenue_pct` (only >10% customers disclosed) | Weights mostly defaults | Label defaults as such in answers; calibrate on the impact eval |
+| GDELT noise and duplicates | False event links | Theme and place allow-lists; LLM-confirmed links with quoted support; dedupe by event and day |
+| 20-F layout differs from 10-K | Missed sections for foreign filers | Separate Item map for 20-F; validation flags missing Items |

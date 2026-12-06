@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     # Retrieval eval v2 (35 cases): hybrid Recall@8 0.89 / MRR 0.66 -> rerank 1.00 / 0.90.
     rerank_enabled: bool = True
     extraction_model: str = "claude-haiku-5-5"
+    # Graph entity merges (resolve-graph): ~100 pairs a run, so a stronger model costs
+    # cents. Haiku merged distinct products that share a word (NVLink / NVLink Fusion).
+    graph_resolution_model: str = "claude-sonnet-5-5"
     embedding_model: str = "voyage-finance-2"
     embedding_dim: int = 1024
 
